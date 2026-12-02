@@ -21,3 +21,15 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/dm_serif_display/OFL.txt
+    - assets/fonts/plus_jakarta_sans/OFL.txt
+  fonts:
+    - family: DM Serif Display
+      fonts:
+        - asset: assets/fonts/dm_serif_display/DMSerifDisplay-Regular.ttf
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/plus_jakarta_sans/PlusJakartaSans-SemiBold.ttf
+          weight: 600

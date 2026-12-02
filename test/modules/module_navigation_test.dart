@@ -14,6 +14,11 @@ import 'package:provider/provider.dart';
 
 import '../helpers/test_app.dart';
 
+class _EmptyFeedRequest extends CookieRequest {
+  @override
+  Future<dynamic> get(String url) async => [];
+}
+
 void main() {
   testWidgets('Beranda menampilkan semua modul dan bisa membuka modul',
       (tester) async {
@@ -32,7 +37,10 @@ void main() {
 
   testWidgets('Drawer membuka kelima halaman dan kembali ke Beranda',
       (tester) async {
-    await tester.pumpWidget(wrapTestApp(const HomePage()));
+    await tester.pumpWidget(Provider<CookieRequest>(
+      create: (_) => _EmptyFeedRequest(),
+      child: const MaterialApp(home: HomePage()),
+    ));
     const pageTypes = [
       SurpriseBagPage,
       OrderPage,
@@ -74,7 +82,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(Provider<CookieRequest>(
-        create: (_) => CookieRequest(),
+        create: (_) => _EmptyFeedRequest(),
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -89,7 +97,7 @@ void main() {
       final context = tester.element(find.byType(HomePage));
       AppNavigator.openModule(Navigator.of(context), module);
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
