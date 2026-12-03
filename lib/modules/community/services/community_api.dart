@@ -1,7 +1,7 @@
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../../../core/api_config.dart';
-import '../models/community_models.dart';
+import '../models/community_feed.dart';
 
 /// Mengambil feed Django melalui [CookieRequest] yang dipakai bersama aplikasi.
 class CommunityApi {
@@ -9,26 +9,31 @@ class CommunityApi {
 
   final CookieRequest _request;
 
-  Future<List<FoodHack>> fetchFoodHacks() {
-    return _fetchList('/api/community/food-hacks/', FoodHack.fromJson);
-  }
-
-  Future<List<VerifiedReview>> fetchReviews() {
-    return _fetchList('/api/community/reviews/', VerifiedReview.fromJson);
-  }
-
-  Future<List<T>> _fetchList<T>(
-    String path,
-    T Function(Map<String, dynamic>) fromJson,
-  ) async {
-    final response = await _request
-        .get(ApiConfig.url(path))
-        .timeout(const Duration(seconds: 10));
-    // Kedua endpoint mengembalikan array. Objek error JSON perlu masuk ke
-    // penanganan gagal supaya pengguna bisa mencoba lagi.
-    if (response is! List<dynamic>) {
-      throw FormatException('Respons Community harus berupa daftar JSON', path);
+  Future<CommunityFeedPage> fetchFeed({
+    required CommunityFeedFilters filters,
+    required String search,
+    required int page,
+  }) async {
+    final type = filters.type;
+    final url = Uri.parse(ApiConfig.url('/api/community/feed/')).replace(
+      queryParameters: {
+        'post_type': type.value,
+        'sort': filters.sort.value,
+        'page': '$page',
+        if (search.isNotEmpty) 'q': search,
+        if (filters.personalOnly && type == CommunityFeedType.all) 'mine': '1',
+        if (filters.personalOnly && type == CommunityFeedType.foodHack)
+          'liked': '1',
+        if (type == CommunityFeedType.review && filters.rating != 0)
+          'rating': '${filters.rating}',
+      },
+    );
+    final response =
+        await _request.get(url.toString()).timeout(const Duration(seconds: 10));
+    // CookieRequest juga mengembalikan JSON dari status HTTP gagal.
+    if (response is! Map<String, dynamic> || response['results'] is! List) {
+      throw const FormatException('Respons feed Community tidak valid.');
     }
-    return response.cast<Map<String, dynamic>>().map(fromJson).toList();
+    return CommunityFeedPage.fromJson(response);
   }
 }

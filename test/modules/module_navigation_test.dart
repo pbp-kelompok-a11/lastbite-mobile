@@ -16,7 +16,11 @@ import '../helpers/test_app.dart';
 
 class _EmptyFeedRequest extends CookieRequest {
   @override
-  Future<dynamic> get(String url) async => [];
+  Future<dynamic> get(String url) async => {
+        'page': 1,
+        'total_pages': 1,
+        'results': [],
+      };
 }
 
 void main() {

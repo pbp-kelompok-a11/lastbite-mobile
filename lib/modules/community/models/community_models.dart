@@ -1,12 +1,37 @@
-/// Data Food Hack dari API, termasuk jumlah upvote yang dihitung Django.
-class FoodHack {
-  const FoodHack({
+/// Data yang dimiliki kedua jenis posting dalam feed gabungan.
+sealed class CommunityPost {
+  const CommunityPost({
     required this.id,
     required this.title,
     required this.content,
     required this.author,
-    required this.upvoteCount,
     required this.createdAt,
+  });
+
+  factory CommunityPost.fromJson(Map<String, dynamic> json) {
+    return switch (json['post_type']) {
+      'food_hack' => FoodHack.fromJson(json),
+      'review' => VerifiedReview.fromJson(json),
+      _ => throw const FormatException('Jenis posting Community tidak valid.'),
+    };
+  }
+
+  final int id;
+  final String title;
+  final String content;
+  final String author;
+  final DateTime createdAt;
+}
+
+/// Data Food Hack dari API, termasuk jumlah upvote yang dihitung Django.
+class FoodHack extends CommunityPost {
+  const FoodHack({
+    required super.id,
+    required super.title,
+    required super.content,
+    required super.author,
+    required super.createdAt,
+    required this.upvoteCount,
   });
 
   factory FoodHack.fromJson(Map<String, dynamic> json) {
@@ -20,24 +45,19 @@ class FoodHack {
     );
   }
 
-  final int id;
-  final String title;
-  final String content;
-  final String author;
   final int upvoteCount;
-  final DateTime createdAt;
 }
 
 /// Ulasan yang oleh Django sudah dicocokkan dengan pesanan selesai milik penulis.
-class VerifiedReview {
+class VerifiedReview extends CommunityPost {
   const VerifiedReview({
-    required this.id,
-    required this.title,
-    required this.content,
-    required this.author,
+    required super.id,
+    required super.title,
+    required super.content,
+    required super.author,
+    required super.createdAt,
     required this.merchantName,
     required this.rating,
-    required this.createdAt,
   });
 
   factory VerifiedReview.fromJson(Map<String, dynamic> json) {
@@ -52,13 +72,8 @@ class VerifiedReview {
     );
   }
 
-  final int id;
-  final String title;
-  final String content;
-  final String author;
   final String merchantName;
 
   /// API dapat mengirim null jika ulasan tersimpan tanpa rating.
   final int? rating;
-  final DateTime createdAt;
 }

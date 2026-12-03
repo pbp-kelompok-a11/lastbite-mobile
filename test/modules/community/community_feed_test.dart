@@ -3,16 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lastbite_mobile/auth/screens/login_page.dart';
-import 'package:lastbite_mobile/core/api_config.dart';
+import 'package:lastbite_mobile/modules/community/models/community_feed.dart';
 import 'package:lastbite_mobile/modules/community/screens/community_page.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-final _hacksUrl = ApiConfig.url('/api/community/food-hacks/');
-final _reviewsUrl = ApiConfig.url('/api/community/reviews/');
-
-Map<String, dynamic> _foodHack(String title) => {
-      'id': 1,
+Map<String, dynamic> _foodHack(String title, {int id = 1}) => {
+      'id': id,
+      'post_type': 'food_hack',
       'title': title,
       'content': 'Panggang sampai renyah.',
       'author': 'Nadia',
@@ -22,6 +20,7 @@ Map<String, dynamic> _foodHack(String title) => {
 
 const _review = {
   'id': 2,
+  'post_type': 'review',
   'title': 'Paket makan siang',
   'content': 'Porsinya pas.',
   'author': 'Bima',
@@ -30,74 +29,101 @@ const _review = {
   'created_at': '2026-12-02T05:30:00Z',
 };
 
+Map<String, dynamic> _page(
+  List<Map<String, dynamic>> posts, {
+  int page = 1,
+  int totalPages = 1,
+}) =>
+    {'page': page, 'total_pages': totalPages, 'results': posts};
+
 class _FeedRequest extends CookieRequest {
   _FeedRequest(this.respond);
 
-  final Future<dynamic> Function(String url) respond;
-  final urls = <String>[];
+  final Future<dynamic> Function(Uri url) respond;
+  final urls = <Uri>[];
 
   @override
   Future<dynamic> get(String url) {
-    urls.add(url);
-    return respond(url);
+    final uri = Uri.parse(url);
+    urls.add(uri);
+    return respond(uri);
   }
 }
 
-Widget _app(_FeedRequest request) => Provider<CookieRequest>.value(
-      value: request,
-      child: const MaterialApp(home: CommunityPage()),
-    );
+Future<void> _showFeed(WidgetTester tester, _FeedRequest request) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(800, 900);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  return tester.pumpWidget(Provider<CookieRequest>.value(
+    value: request,
+    child: const MaterialApp(home: CommunityPage()),
+  ));
+}
 
 void main() {
   testWidgets(
-      'Guest memuat kedua jenis posting dan dapat menarik untuk refresh',
+      'Guest melihat urutan gabungan dari server dan dapat memuat ulang',
       (tester) async {
-    final initialHacks = Completer<List<Map<String, dynamic>>>();
-    var hacks = initialHacks.future;
-    final request = _FeedRequest((url) async {
-      if (url == _hacksUrl) return hacks;
-      return [_review];
-    });
+    final initialFeed = Completer<Map<String, dynamic>>();
+    var feed = initialFeed.future;
+    final request = _FeedRequest((_) => feed);
 
-    await tester.pumpWidget(_app(request));
+    await _showFeed(tester, request);
     expect(find.bySemanticsLabel('Memuat Community'), findsOneWidget);
-    expect(request.urls, [_hacksUrl, _reviewsUrl]);
+    expect(request.urls.single.path, '/api/community/feed/');
 
-    initialHacks.complete([_foodHack('Olah roti sisa')]);
+    initialFeed.complete(_page([_review, _foodHack('Olah roti sisa')]));
     await tester.pumpAndSettle();
     expect(find.text('Olah roti sisa'), findsOneWidget);
     expect(find.text('3 apresiasi'), findsOneWidget);
     expect(find.text('Paket makan siang'), findsOneWidget);
     expect(find.text('Bima · Dapur Kita'), findsOneWidget);
     expect(find.bySemanticsLabel('5 dari 5 bintang'), findsOneWidget);
-    expect(request.urls, [_hacksUrl, _reviewsUrl]);
+    expect(
+      tester.getTopLeft(find.text('Paket makan siang')).dy,
+      lessThan(tester.getTopLeft(find.text('Olah roti sisa')).dy),
+    );
+    expect(request.urls, hasLength(1));
 
-    hacks = Future.value([_foodHack('Olah roti dan pisang')]);
+    feed = Future.value(_page([_foodHack('Olah roti dan pisang'), _review]));
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
     await tester.pumpAndSettle();
     expect(find.text('Olah roti dan pisang'), findsOneWidget);
     expect(find.text('Olah roti sisa'), findsNothing);
-    expect(request.urls, [_hacksUrl, _reviewsUrl, _hacksUrl, _reviewsUrl]);
+    expect(request.urls, hasLength(2));
+    expect(request.urls.last.queryParameters['page'], '1');
   });
 
-  testWidgets('Tampilkan kondisi kosong untuk tiap jenis posting',
+  testWidgets('Guest bisa mengganti kategori dan tidak mendapat filter pribadi',
       (tester) async {
-    await tester.pumpWidget(_app(_FeedRequest((_) async => [])));
+    final request = _FeedRequest((_) async => _page([]));
+    await _showFeed(tester, request);
     await tester.pumpAndSettle();
 
+    expect(find.text('Belum ada postingan Community.'), findsOneWidget);
+    expect(find.text('Milikku'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
+    await tester.pumpAndSettle();
     expect(find.text('Belum ada Food Hack.'), findsOneWidget);
+    expect(find.text('Disukai'), findsNothing);
+    expect(request.urls.last.queryParameters['post_type'], 'food_hack');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Ulasan'));
+    await tester.pumpAndSettle();
     expect(find.text('Belum ada ulasan terverifikasi.'), findsOneWidget);
-    expect(find.text('Coba lagi'), findsNothing);
+    expect(request.urls.last.queryParameters['post_type'], 'review');
   });
 
   testWidgets('Coba lagi memulihkan feed setelah jaringan gagal',
       (tester) async {
     var offline = true;
-    final request = _FeedRequest((url) async {
+    final request = _FeedRequest((_) async {
       if (offline) throw Exception('Server offline');
-      return url == _hacksUrl ? [_foodHack('Olah roti sisa')] : [_review];
+      return _page([_foodHack('Olah roti sisa'), _review]);
     });
-    await tester.pumpWidget(_app(request));
+    await _showFeed(tester, request);
     await tester.pumpAndSettle();
     expect(find.text('Feed Community gagal dimuat.'), findsOneWidget);
 
@@ -107,31 +133,153 @@ void main() {
     expect(find.text('Olah roti sisa'), findsOneWidget);
     expect(find.text('Paket makan siang'), findsOneWidget);
     expect(find.text('Coba lagi'), findsNothing);
-    expect(request.urls, [_hacksUrl, _reviewsUrl, _hacksUrl, _reviewsUrl]);
+    expect(request.urls, hasLength(2));
+    expect(request.urls.first, request.urls.last);
   });
 
   testWidgets('Respons error JSON tidak ditampilkan sebagai daftar kosong',
       (tester) async {
-    final request = _FeedRequest((url) async {
-      return url == _hacksUrl ? {'detail': 'Service unavailable'} : [];
-    });
-    await tester.pumpWidget(_app(request));
+    final request =
+        _FeedRequest((_) async => {'detail': 'Service unavailable'});
+    await _showFeed(tester, request);
     await tester.pumpAndSettle();
 
     expect(find.text('Feed Community gagal dimuat.'), findsOneWidget);
-    expect(find.text('Belum ada Food Hack.'), findsNothing);
+    expect(find.text('Belum ada postingan Community.'), findsNothing);
   });
 
-  testWidgets('Ajakan untuk Guest membuka halaman masuk Flutter',
+  testWidgets('Kembali dari halaman masuk mempertahankan pencarian Guest',
       (tester) async {
-    await tester.pumpWidget(_app(_FeedRequest((_) async => [])));
+    final request = _FeedRequest((_) async => _page([]));
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'roti');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
     final signIn = find.text('Masuk untuk ikut berbagi');
     await tester.ensureVisible(signIn);
     await tester.tap(signIn);
     await tester.pumpAndSettle();
-
     expect(find.byType(LoginPage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'roti');
+    expect(find.text('Tidak ada postingan yang cocok.'), findsOneWidget);
+    expect(request.urls, hasLength(2));
+  });
+
+  testWidgets('Pencarian mereset halaman dan mengabaikan respons yang lama',
+      (tester) async {
+    final pendingPage = Completer<Map<String, dynamic>>();
+    final request = _FeedRequest((url) async {
+      if (url.queryParameters['page'] == '2') return pendingPage.future;
+      if (url.queryParameters.containsKey('q')) {
+        return _page([_foodHack('Hasil pencarian')]);
+      }
+      return _page([_foodHack('Postingan awal')], totalPages: 2);
+    });
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+
+    final nextPage = find.byTooltip('Halaman berikutnya');
+    await tester.ensureVisible(nextPage);
+    await tester.tap(nextPage);
+    await tester.pump();
+    expect(request.urls.last.queryParameters['page'], '2');
+
+    await tester.enterText(find.byType(TextField), 'roti');
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.enterText(find.byType(TextField), 'roti & pisang');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(request.urls, hasLength(2));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    expect(request.urls.last.queryParameters['q'], 'roti & pisang');
+    expect(request.urls.last.queryParameters['page'], '1');
+    expect(find.text('Hasil pencarian'), findsOneWidget);
+
+    pendingPage
+        .complete(_page([_foodHack('Postingan lama')], page: 2, totalPages: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Postingan lama'), findsNothing);
+    expect(find.text('Hasil pencarian'), findsOneWidget);
+  });
+
+  testWidgets('Pindah halaman membawa kueri dan mengganti daftar postingan',
+      (tester) async {
+    final request = _FeedRequest((url) async {
+      final page = int.parse(url.queryParameters['page']!);
+      return _page(
+        [_foodHack('Postingan halaman $page', id: page)],
+        page: page,
+        totalPages: 2,
+      );
+    });
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'roti');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    final nextPage = find.byTooltip('Halaman berikutnya');
+    await tester.ensureVisible(nextPage);
+    await tester.tap(nextPage);
+    await tester.pumpAndSettle();
+
+    expect(request.urls.last.queryParameters['q'], 'roti');
+    expect(request.urls.last.queryParameters['page'], '2');
+    expect(find.text('Postingan halaman 1'), findsNothing);
+    expect(find.text('Postingan halaman 2'), findsOneWidget);
+    expect(find.text('Halaman 2 dari 2'), findsOneWidget);
+    final nextButton = find.byWidgetPredicate(
+      (widget) =>
+          widget is IconButton && widget.tooltip == 'Halaman berikutnya',
+    );
+    expect(tester.widget<IconButton>(nextButton).onPressed, isNull);
+  });
+
+  testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {
+    final request = _FeedRequest((_) async => _page([]))..loggedIn = true;
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'roti');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Milikku'));
+    await tester.pumpAndSettle();
+    expect(request.urls.last.queryParameters['mine'], '1');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
+    await tester.pumpAndSettle();
+    expect(request.urls.last.queryParameters['mine'], isNull);
+    await tester.tap(find.byType(DropdownButton<CommunityFeedSort>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apresiasi terbanyak').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disukai'));
+    await tester.pumpAndSettle();
+    expect(request.urls.last.queryParameters['sort'], 'likes');
+    expect(request.urls.last.queryParameters['liked'], '1');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Ulasan'));
+    await tester.pumpAndSettle();
+    expect(request.urls.last.queryParameters['liked'], isNull);
+    expect(request.urls.last.queryParameters['sort'], 'newest');
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 bintang').last);
+    await tester.pumpAndSettle();
+    expect(request.urls.last.queryParameters['rating'], '5');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua'));
+    await tester.pumpAndSettle();
+    expect(request.urls.last.queryParameters['rating'], isNull);
+    expect(request.urls.last.queryParameters['q'], 'roti');
+    expect(request.urls.last.queryParameters['page'], '1');
   });
 }
