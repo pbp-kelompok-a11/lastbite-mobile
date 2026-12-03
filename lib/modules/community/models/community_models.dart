@@ -48,6 +48,33 @@ class FoodHack extends CommunityPost {
   final int upvoteCount;
 }
 
+/// Detail Food Hack beserta hitungan dan izin untuk sesi yang membukanya.
+class FoodHackDetail {
+  const FoodHackDetail({
+    required this.post,
+    required this.authorId,
+    required this.commentCount,
+    required this.hasUpvoted,
+    required this.canEdit,
+  });
+
+  factory FoodHackDetail.fromJson(Map<String, dynamic> json) {
+    return FoodHackDetail(
+      post: FoodHack.fromJson(json),
+      authorId: json['author_id'] as int,
+      commentCount: json['comment_count'] as int,
+      hasUpvoted: json['has_upvoted'] as bool,
+      canEdit: json['can_edit'] as bool,
+    );
+  }
+
+  final FoodHack post;
+  final int authorId;
+  final int commentCount;
+  final bool hasUpvoted;
+  final bool canEdit;
+}
+
 /// Ulasan yang oleh Django sudah dicocokkan dengan pesanan selesai milik penulis.
 class VerifiedReview extends CommunityPost {
   const VerifiedReview({

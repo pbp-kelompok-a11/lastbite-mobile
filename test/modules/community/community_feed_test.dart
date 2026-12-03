@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lastbite_mobile/auth/screens/login_page.dart';
 import 'package:lastbite_mobile/modules/community/models/community_feed.dart';
 import 'package:lastbite_mobile/modules/community/screens/community_page.dart';
+import 'package:lastbite_mobile/modules/community/screens/food_hack_detail_page.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -26,7 +27,7 @@ const _review = {
   'author': 'Bima',
   'merchant_name': 'Dapur Kita',
   'rating': 5,
-  'created_at': '2026-12-02T05:30:00Z',
+  'created_at': '2026-11-28T05:30:00Z',
 };
 
 Map<String, dynamic> _page(
@@ -78,7 +79,11 @@ void main() {
     expect(find.text('Olah roti sisa'), findsOneWidget);
     expect(find.text('3 apresiasi'), findsOneWidget);
     expect(find.text('Paket makan siang'), findsOneWidget);
-    expect(find.text('Bima · Dapur Kita'), findsOneWidget);
+    final context = tester.element(find.text('Paket makan siang'));
+    final reviewDate = MaterialLocalizations.of(context).formatShortMonthDay(
+      DateTime.parse(_review['created_at'] as String).toLocal(),
+    );
+    expect(find.text('Bima · Dapur Kita · $reviewDate'), findsOneWidget);
     expect(find.bySemanticsLabel('5 dari 5 bintang'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Paket makan siang')).dy,
@@ -240,6 +245,93 @@ void main() {
           widget is IconButton && widget.tooltip == 'Halaman berikutnya',
     );
     expect(tester.widget<IconButton>(nextButton).onPressed, isNull);
+  });
+
+  testWidgets(
+      'Detail memakai data terbaru dan kembali ke posisi feed yang sama',
+      (tester) async {
+    final request = _FeedRequest((url) async {
+      if (url.path == '/api/community/food-hacks/2/') {
+        return {
+          ..._foodHack('Judul dari detail', id: 2),
+          'content': 'Isi terbaru dari Django.',
+          'author_id': 30,
+          'upvote_count': 7,
+          'comment_count': 2,
+          'has_upvoted': false,
+          'can_edit': false,
+        };
+      }
+      final page = int.parse(url.queryParameters['page']!);
+      return _page(
+        [_foodHack('Postingan halaman $page', id: page)],
+        page: page,
+        totalPages: 2,
+      );
+    });
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'roti');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    final nextPage = find.byTooltip('Halaman berikutnya');
+    await tester.ensureVisible(nextPage);
+    await tester.tap(nextPage);
+    await tester.pumpAndSettle();
+
+    final card = find.text('Postingan halaman 2');
+    await tester.ensureVisible(card);
+    final feedScroll = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!;
+    final offset = feedScroll.offset;
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FoodHackDetailPage), findsOneWidget);
+    expect(find.text('Judul dari detail'), findsOneWidget);
+    expect(find.text('Isi terbaru dari Django.'), findsOneWidget);
+    expect(find.textContaining('7 apresiasi'), findsOneWidget);
+    expect(find.text('2 komentar'), findsOneWidget);
+    final requestCount = request.urls.length;
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(card, findsOneWidget);
+    expect(find.text('Halaman 2 dari 2'), findsOneWidget);
+    expect(find.text('roti'), findsOneWidget);
+    final tab = find.widgetWithText(ChoiceChip, 'Food Hack');
+    expect(tester.widget<ChoiceChip>(tab).selected, isTrue);
+    expect(feedScroll.offset, offset);
+    expect(request.urls, hasLength(requestCount));
+  });
+
+  testWidgets('Detail bisa dicoba lagi dan menampilkan posting yang terhapus',
+      (tester) async {
+    var detailRequests = 0;
+    final request = _FeedRequest((url) async {
+      if (url.path == '/api/community/food-hacks/1/') {
+        detailRequests++;
+        if (detailRequests == 1) throw Exception('Server offline');
+        return {'code': 'food_hack_not_found'};
+      }
+      return _page([_foodHack('Olah roti sisa')]);
+    });
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Olah roti sisa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail Food Hack gagal dimuat.'), findsOneWidget);
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Food Hack tidak ditemukan.'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsNothing);
+    await tester.tap(find.text('Kembali ke Community'));
+    await tester.pumpAndSettle();
+    expect(find.text('Olah roti sisa'), findsOneWidget);
   });
 
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {

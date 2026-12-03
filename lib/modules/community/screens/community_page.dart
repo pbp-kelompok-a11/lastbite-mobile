@@ -9,9 +9,11 @@ import '../../../widgets/app_drawer.dart';
 import '../models/community_feed.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
+import '../widgets/community_app_bar.dart';
 import '../widgets/community_feed_controls.dart';
 import '../widgets/community_post_card.dart';
 import '../widgets/community_styles.dart';
+import 'food_hack_detail_page.dart';
 
 /// Menampilkan Food Hack dan ulasan terverifikasi pada halaman Community.
 class CommunityPage extends StatefulWidget {
@@ -98,7 +100,7 @@ class _CommunityPageState extends State<CommunityPage> {
         request.loggedIn && request.jsonData['role'] == 'merchant';
     return Scaffold(
       backgroundColor: CommunityStyles.cream,
-      appBar: _buildAppBar(context),
+      appBar: buildCommunityAppBar(context),
       drawer: const AppDrawer(currentId: 'community'),
       body: SafeArea(
         top: false,
@@ -214,62 +216,6 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
-  AppBar _buildAppBar(BuildContext context) {
-    final canGoBack = Navigator.canPop(context);
-    final buttonStyle = IconButton.styleFrom(
-      backgroundColor: CommunityStyles.pill,
-      foregroundColor: CommunityStyles.ink,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-    );
-    return AppBar(
-      backgroundColor: CommunityStyles.cream,
-      surfaceTintColor: Colors.transparent,
-      automaticallyImplyLeading: false,
-      centerTitle: true,
-      titleSpacing: 0,
-      title: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: CommunityStyles.maxWidth),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: CommunityStyles.horizontalPadding,
-          ),
-          child: Row(
-            children: [
-              if (canGoBack) ...[
-                IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  icon: const Icon(Icons.arrow_back, size: 20),
-                  style: buttonStyle,
-                  onPressed: () => Navigator.maybePop(context),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: Text(
-                  'Community',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: CommunityStyles.body.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Builder(
-                builder: (context) => IconButton(
-                  tooltip: 'Menu akun dan modul',
-                  icon: const Icon(Icons.person_outline, size: 21),
-                  style: buttonStyle,
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   String get _emptyMessage {
     if (_searchController.text.trim().isNotEmpty ||
         _filters.personalOnly ||
@@ -289,7 +235,14 @@ class _CommunityPageState extends State<CommunityPage> {
         itemCount: feed.posts.length,
         itemBuilder: (context, index) {
           return switch (feed.posts[index]) {
-            FoodHack post => CommunityPostCard.foodHack(post),
+            FoodHack post => CommunityPostCard.foodHack(
+                post,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FoodHackDetailPage(postId: post.id),
+                  ),
+                ),
+              ),
             VerifiedReview post => CommunityPostCard.review(post),
           };
         },

@@ -25,9 +25,11 @@ abstract final class CommunityStyles {
     height: 1.4,
   );
 
+  static const cardRadius = BorderRadius.all(Radius.circular(17));
+
   static const card = BoxDecoration(
     color: Colors.white,
     border: Border.fromBorderSide(BorderSide(color: line)),
-    borderRadius: BorderRadius.all(Radius.circular(17)),
+    borderRadius: cardRadius,
   );
 }
