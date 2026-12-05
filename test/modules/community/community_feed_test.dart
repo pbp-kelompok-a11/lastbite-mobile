@@ -306,6 +306,7 @@ void main() {
     expect(find.text('Edit Food Hack'), findsNothing);
     expect(find.text('Hapus Food Hack'), findsNothing);
     expect(find.textContaining('7 apresiasi'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '7 apresiasi'), findsNothing);
     expect(find.text('2 komentar'), findsOneWidget);
     final requestCount = request.urls.length;
 
@@ -546,6 +547,89 @@ void main() {
     expect(attempts, 2);
     expect(find.text('Simpan roti'), findsNothing);
     expect(find.text('Belum ada postingan Community.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Apresiasi memakai hasil Django dan menyelaraskan detail dan feed',
+      (tester) async {
+    final firstUpvote = Completer<void>();
+    var count = 3;
+    var hasUpvoted = false;
+    var attempts = 0;
+    final request = _FeedRequest(
+      (url) async {
+        final post = {
+          ..._foodHack('Simpan roti'),
+          'upvote_count': count,
+          'has_upvoted': hasUpvoted,
+        };
+        if (url.path == '/api/community/food-hacks/1/') {
+          return {
+            ...post,
+            'author_id': 1,
+            'comment_count': 0,
+            'can_upvote': true,
+            'can_edit': false,
+          };
+        }
+        return _page([post]);
+      },
+      publish: (url, fields) async {
+        expect(url.path, '/api/community/food-hacks/1/upvote/');
+        expect(fields, isEmpty);
+        attempts++;
+        if (attempts == 1) {
+          await firstUpvote.future;
+          count = 8;
+          hasUpvoted = true;
+        } else if (attempts == 2) {
+          return {'detail': 'Apresiasi gagal diperbarui.'};
+        } else {
+          count = 7;
+          hasUpvoted = false;
+        }
+        return {'post_id': 1, 'upvote_count': count, 'has_upvoted': hasUpvoted};
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    final card = find.text('Simpan roti');
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    final initialButton = find.widgetWithText(FilledButton, '3 apresiasi');
+    await tester.tap(initialButton);
+    await tester.tap(initialButton);
+    await tester.pumpAndSettle();
+    expect(attempts, 1);
+    expect(tester.widget<FilledButton>(initialButton).onPressed, isNull);
+
+    firstUpvote.complete();
+    await tester.pumpAndSettle();
+    final votedButton = find.widgetWithText(FilledButton, '8 apresiasi');
+    expect(votedButton, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('8 apresiasi'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Sudah diapresiasi')), findsWidgets);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    await tester.tap(votedButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Apresiasi gagal diperbarui.'), findsOneWidget);
+    expect(votedButton, findsOneWidget);
+
+    await tester.tap(votedButton);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, '7 apresiasi'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('7 apresiasi'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Sudah diapresiasi')), findsNothing);
   });
 
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {

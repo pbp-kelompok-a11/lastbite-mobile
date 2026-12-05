@@ -23,6 +23,10 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   late final CommunityApi _api;
   late Future<FoodHackDetail> _detail;
   bool _isDeleting = false;
+  bool _isTogglingUpvote = false;
+  ({bool hasUpvoted, int upvoteCount})? _upvote;
+
+  bool get _isMutating => _isDeleting || _isTogglingUpvote;
 
   @override
   void initState() {
@@ -35,6 +39,7 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     final result = _api.fetchFoodHackDetail(widget.postId);
     setState(() {
       _detail = result;
+      _upvote = null;
     });
     try {
       await result;
@@ -43,7 +48,33 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     }
   }
 
+  Future<void> _toggleUpvote() async {
+    if (_isMutating) return;
+    setState(() => _isTogglingUpvote = true);
+    try {
+      final result = await _api.toggleFoodHackUpvote(widget.postId);
+      if (!mounted) return;
+
+      // Gunakan keadaan yang dikonfirmasi Django, termasuk suara pengguna lain.
+      setState(() => _upvote = result);
+      widget.onChanged?.call();
+    } on FoodHackNotFound {
+      if (!mounted) return;
+      widget.onChanged?.call();
+      await _retry();
+    } on FoodHackMutationFailure catch (error) {
+      if (mounted) _showMessage(error.message ?? 'Apresiasi gagal diperbarui.');
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Apresiasi belum bisa dikonfirmasi.');
+      }
+    } finally {
+      if (mounted) setState(() => _isTogglingUpvote = false);
+    }
+  }
+
   Future<void> _edit(FoodHack post) async {
+    if (_isMutating) return;
     final id = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => FoodHackFormPage(post: post)),
     );
@@ -55,7 +86,7 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   }
 
   Future<void> _delete() async {
-    if (_isDeleting) return;
+    if (_isMutating) return;
     setState(() => _isDeleting = true);
     try {
       final confirmed = await showDialog<bool>(
@@ -110,12 +141,12 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_isDeleting,
+      canPop: !_isMutating,
       child: Scaffold(
         backgroundColor: CommunityStyles.cream,
-        appBar: buildCommunityAppBar(context, accountEnabled: !_isDeleting),
+        appBar: buildCommunityAppBar(context, accountEnabled: !_isMutating),
         drawer: const AppDrawer(currentId: 'community'),
-        drawerEnableOpenDragGesture: !_isDeleting,
+        drawerEnableOpenDragGesture: !_isMutating,
         body: SafeArea(
           top: false,
           child: FutureBuilder<FoodHackDetail>(
@@ -133,8 +164,11 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
               if (detail != null) {
                 return _FoodHackContent(
                   detail: detail,
-                  onEdit: _isDeleting ? null : () => _edit(detail.post),
-                  onDelete: _isDeleting ? null : _delete,
+                  hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
+                  upvoteCount: _upvote?.upvoteCount ?? detail.post.upvoteCount,
+                  onUpvote: _isMutating ? null : _toggleUpvote,
+                  onEdit: _isMutating ? null : () => _edit(detail.post),
+                  onDelete: _isMutating ? null : _delete,
                 );
               }
 
@@ -177,11 +211,17 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
 class _FoodHackContent extends StatelessWidget {
   const _FoodHackContent({
     required this.detail,
+    required this.hasUpvoted,
+    required this.upvoteCount,
+    required this.onUpvote,
     required this.onEdit,
     required this.onDelete,
   });
 
   final FoodHackDetail detail;
+  final bool hasUpvoted;
+  final int upvoteCount;
+  final VoidCallback? onUpvote;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -248,15 +288,31 @@ class _FoodHackContent extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  Semantics(
-                    label: detail.hasUpvoted ? 'Sudah diapresiasi' : null,
-                    child: _DetailCount(
-                      text: '${post.upvoteCount} apresiasi',
+                  if (detail.canUpvote)
+                    Semantics(
+                      toggled: hasUpvoted,
+                      child: FilledButton.icon(
+                        onPressed: onUpvote,
+                        icon: const Icon(Icons.arrow_upward, size: 14),
+                        label: Text('$upvoteCount apresiasi'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: hasUpvoted
+                              ? CommunityStyles.ink
+                              : CommunityStyles.pill,
+                          foregroundColor:
+                              hasUpvoted ? Colors.white : CommunityStyles.ink,
+                          textStyle: CommunityStyles.body
+                              .copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    )
+                  else
+                    _DetailCount(
+                      text: '$upvoteCount apresiasi',
                       background: CommunityStyles.ink,
                       foreground: Colors.white,
                       icon: Icons.arrow_upward,
                     ),
-                  ),
                   _DetailCount(
                     text: '${detail.commentCount} komentar',
                     background: CommunityStyles.pill,

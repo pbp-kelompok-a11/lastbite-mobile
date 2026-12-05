@@ -46,9 +46,31 @@ class CommunityApi {
     await _mutateFoodHack('/api/community/food-hacks/$id/delete/', {});
   }
 
-  // Gunakan POST JSON untuk aksi edit dan hapus karena klien sesi bersama
-  // menyediakan postJson serta mendekode isi respons.
+  Future<({bool hasUpvoted, int upvoteCount})> toggleFoodHackUpvote(
+      int id) async {
+    final response =
+        await _postFoodHack('/api/community/food-hacks/$id/upvote/', {});
+    final count = response['upvote_count'];
+    final hasUpvoted = response['has_upvoted'];
+    if (response['post_id'] == id &&
+        count is int &&
+        count >= 0 &&
+        hasUpvoted is bool) {
+      return (hasUpvoted: hasUpvoted, upvoteCount: count);
+    }
+    throw _mutationFailure(response);
+  }
+
   Future<int> _mutateFoodHack(String path, Map<String, String> fields) async {
+    final response = await _postFoodHack(path, fields);
+    final id = response['id'];
+    if (id is int && id > 0) return id;
+    throw _mutationFailure(response);
+  }
+
+  // CookieRequest menyediakan postJson dan selalu mendekode isi respons.
+  Future<Map<String, dynamic>> _postFoodHack(
+      String path, Map<String, String> fields) async {
     final response = await _request
         .postJson(ApiConfig.url(path), jsonEncode(fields))
         .timeout(const Duration(seconds: 15));
@@ -58,10 +80,11 @@ class CommunityApi {
     if (response['code'] == 'food_hack_not_found') {
       throw const FoodHackNotFound();
     }
-    final id = response['id'];
-    if (id is int && id > 0) return id;
+    return response;
+  }
 
-    throw FoodHackMutationFailure(
+  FoodHackMutationFailure _mutationFailure(Map<String, dynamic> response) {
+    return FoodHackMutationFailure(
       title: _firstError(response['title']),
       content: _firstError(response['content']),
       message:

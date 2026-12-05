@@ -12,7 +12,8 @@ class CommunityPostCard extends StatelessWidget {
         createdAt = post.createdAt,
         merchantName = null,
         rating = null,
-        appreciationCount = post.upvoteCount;
+        appreciationCount = post.upvoteCount,
+        hasUpvoted = post.hasUpvoted;
 
   CommunityPostCard.review(VerifiedReview post, {super.key})
       : title = post.title,
@@ -22,6 +23,7 @@ class CommunityPostCard extends StatelessWidget {
         merchantName = post.merchantName,
         rating = post.rating,
         appreciationCount = null,
+        hasUpvoted = false,
         onTap = null;
 
   final String title;
@@ -31,6 +33,7 @@ class CommunityPostCard extends StatelessWidget {
   final String? merchantName;
   final int? rating;
   final int? appreciationCount;
+  final bool hasUpvoted;
   final VoidCallback? onTap;
 
   @override
@@ -116,12 +119,28 @@ class CommunityPostCard extends StatelessWidget {
                 if (count != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      '$count apresiasi',
-                      style: CommunityStyles.body.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hasUpvoted) ...[
+                          const Icon(
+                            Icons.arrow_upward,
+                            size: 13,
+                            color: CommunityStyles.ink,
+                            semanticLabel: 'Sudah diapresiasi',
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            '$count apresiasi',
+                            style: CommunityStyles.body.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],

@@ -32,6 +32,7 @@ class FoodHack extends CommunityPost {
     required super.author,
     required super.createdAt,
     required this.upvoteCount,
+    this.hasUpvoted = false,
   });
 
   factory FoodHack.fromJson(Map<String, dynamic> json) {
@@ -41,11 +42,13 @@ class FoodHack extends CommunityPost {
       content: json['content'] as String,
       author: json['author'] as String,
       upvoteCount: json['upvote_count'] as int,
+      hasUpvoted: json['has_upvoted'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
 
   final int upvoteCount;
+  final bool hasUpvoted;
 }
 
 /// Detail Food Hack beserta hitungan dan izin untuk sesi yang membukanya.
@@ -54,8 +57,8 @@ class FoodHackDetail {
     required this.post,
     required this.authorId,
     required this.commentCount,
-    required this.hasUpvoted,
     required this.canEdit,
+    required this.canUpvote,
   });
 
   factory FoodHackDetail.fromJson(Map<String, dynamic> json) {
@@ -63,16 +66,16 @@ class FoodHackDetail {
       post: FoodHack.fromJson(json),
       authorId: json['author_id'] as int,
       commentCount: json['comment_count'] as int,
-      hasUpvoted: json['has_upvoted'] as bool,
       canEdit: json['can_edit'] as bool,
+      canUpvote: json['can_upvote'] as bool? ?? false,
     );
   }
 
   final FoodHack post;
   final int authorId;
   final int commentCount;
-  final bool hasUpvoted;
   final bool canEdit;
+  final bool canUpvote;
 }
 
 /// Ulasan yang oleh Django sudah dicocokkan dengan pesanan selesai milik penulis.
