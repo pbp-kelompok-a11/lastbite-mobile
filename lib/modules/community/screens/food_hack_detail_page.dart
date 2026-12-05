@@ -190,7 +190,7 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
                         setState(() => _commentCount = count);
                       }
                     },
-                    onSent: widget.onChanged,
+                    onChanged: widget.onChanged,
                   ),
                   onUpvote: _isMutating ? null : _toggleUpvote,
                   onEdit: _isMutating ? null : () => _edit(detail.post),

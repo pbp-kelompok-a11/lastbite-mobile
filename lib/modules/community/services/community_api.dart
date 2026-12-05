@@ -11,6 +11,10 @@ class FoodHackNotFound implements Exception {
   const FoodHackNotFound();
 }
 
+class FoodHackCommentNotFound implements Exception {
+  const FoodHackCommentNotFound();
+}
+
 class FoodHackMutationFailure implements Exception {
   const FoodHackMutationFailure({this.title, this.content, this.message});
 
@@ -69,14 +73,48 @@ class CommunityApi {
     return FoodHackCommentList.fromJson(_foodHackResponse(response));
   }
 
-  Future<int> createFoodHackComment(int id, String content) async {
-    final response = await _postFoodHack(
+  Future<int> createFoodHackComment(int id, String content) {
+    return _mutateComment(
       '/api/community/food-hacks/$id/comments/',
       {'content': content},
     );
+  }
+
+  Future<int> updateFoodHackComment(int id, int commentId, String content) {
+    return _mutateComment(
+      '/api/community/food-hacks/$id/comments/$commentId/edit/',
+      {'content': content},
+      expectedId: commentId,
+    );
+  }
+
+  Future<int> deleteFoodHackComment(int id, int commentId) {
+    return _mutateComment(
+      '/api/community/food-hacks/$id/comments/$commentId/delete/',
+      {},
+      expectedId: commentId,
+    );
+  }
+
+  Future<int> _mutateComment(
+    String path,
+    Map<String, String> fields, {
+    int? expectedId,
+  }) async {
+    final response = await _postFoodHack(
+      path,
+      fields,
+    );
+    if (response['code'] == 'food_hack_comment_not_found') {
+      throw const FoodHackCommentNotFound();
+    }
     final commentId = response['id'];
     final count = response['comment_count'];
-    if (commentId is int && commentId > 0 && count is int && count > 0) {
+    if (commentId is int &&
+        commentId > 0 &&
+        (expectedId == null || commentId == expectedId) &&
+        count is int &&
+        count >= 0) {
       return count;
     }
     throw _mutationFailure(response);

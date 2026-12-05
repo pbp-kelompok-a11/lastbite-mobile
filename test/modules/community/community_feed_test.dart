@@ -44,6 +44,7 @@ Map<String, dynamic> _comment(
   String content, {
   int? parentId,
   String? parentAuthor,
+  bool canEdit = false,
 }) =>
     {
       'id': id,
@@ -52,7 +53,7 @@ Map<String, dynamic> _comment(
       'created_at': '2026-12-02T04:30:00Z',
       'parent_id': parentId,
       'parent_author': parentAuthor,
-      'can_edit': false,
+      'can_edit': canEdit,
     };
 
 class _FeedRequest extends CookieRequest {
@@ -692,6 +693,8 @@ void main() {
     expect(find.text('Membalas Nadia'), findsOneWidget);
     expect(find.text('Masuk untuk berkomentar'), findsOneWidget);
     expect(find.text('Kirim komentar'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Hapus'), findsNothing);
   });
 
   testWidgets('Komentar valid mengubah daftar dan hitungan setelah sukses',
@@ -767,6 +770,139 @@ void main() {
     expect(find.text('Tipsnya berguna.'), findsOneWidget);
     expect(tester.widget<TextField>(input).controller?.text, isEmpty);
 
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 apresiasi · 1 komentar'), findsOneWidget);
+  });
+
+  testWidgets('Edit komentar memuat isi lama dan mempertahankan draft utama',
+      (tester) async {
+    var content = 'Komentar awal.';
+    var saves = 0;
+    final request = _FeedRequest(
+      (url) async {
+        final post = {..._foodHack('Simpan roti'), 'comment_count': 1};
+        return url.path == '/api/community/food-hacks/1/'
+            ? {...post, 'author_id': 1, 'can_edit': false}
+            : _page([post]);
+      },
+      comments: (url) async => {
+        'results': [_comment(1, content, canEdit: true)],
+        'can_comment': true,
+      },
+      publish: (url, fields) async {
+        expect(url.path, '/api/community/food-hacks/1/comments/1/edit/');
+        saves++;
+        if (saves == 1) {
+          return {
+            'content': ['Isi perlu diperbaiki.']
+          };
+        }
+        content = fields['content'] as String;
+        return {'id': 1, 'comment_count': 1};
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+
+    final input = find.byType(TextField);
+    await tester.enterText(input, 'Draft belum dikirim.');
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller?.text, 'Komentar awal.');
+    await tester.tap(find.text('Batal edit'));
+    await tester.pumpAndSettle();
+    expect(saves, 0);
+    expect(tester.widget<TextField>(input).controller?.text,
+        'Draft belum dikirim.');
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(input, 'Komentar baru.');
+    await tester.tap(find.text('Simpan komentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Isi perlu diperbaiki.'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text, 'Komentar baru.');
+    await tester.tap(find.text('Simpan komentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Komentar baru.'), findsOneWidget);
+    expect(find.text('Komentar awal.'), findsNothing);
+    expect(tester.widget<TextField>(input).controller?.text,
+        'Draft belum dikirim.');
+    expect(find.text('1 komentar'), findsOneWidget);
+  });
+
+  testWidgets('Hapus komentar memerlukan konfirmasi dan mempertahankan balasan',
+      (tester) async {
+    var deleted = false;
+    var deletes = 0;
+    final request = _FeedRequest(
+      (url) async {
+        final post = {
+          ..._foodHack('Simpan roti'),
+          'comment_count': deleted ? 1 : 2
+        };
+        return url.path == '/api/community/food-hacks/1/'
+            ? {...post, 'author_id': 1, 'can_edit': false}
+            : _page([post]);
+      },
+      comments: (url) async => {
+        'results': [
+          if (!deleted) _comment(1, 'Komentar induk.', canEdit: true),
+          _comment(
+            2,
+            'Balasan yang tetap ada.',
+            parentId: deleted ? null : 1,
+            parentAuthor: deleted ? null : 'Nadia',
+          ),
+        ],
+        'can_comment': true,
+      },
+      publish: (url, fields) async {
+        expect(url.path, '/api/community/food-hacks/1/comments/1/delete/');
+        expect(fields, isEmpty);
+        if (++deletes == 1) return {'detail': 'Gagal menghapus komentar.'};
+        deleted = true;
+        return {'id': 1, 'comment_count': 1};
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'merchant'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Hapus'), findsOneWidget);
+    final delete = find.widgetWithText(TextButton, 'Hapus');
+    final confirm = find.widgetWithText(FilledButton, 'Hapus');
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(deletes, 0);
+    expect(find.text('2 komentar'), findsOneWidget);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('Gagal menghapus komentar.'), findsOneWidget);
+    expect(find.text('Komentar induk.'), findsOneWidget);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(deletes, 2);
+    expect(find.text('Komentar induk.'), findsNothing);
+    expect(find.text('Balasan yang tetap ada.'), findsOneWidget);
+    expect(find.text('Membalas Nadia'), findsNothing);
+    expect(find.text('1 komentar'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('3 apresiasi · 1 komentar'), findsOneWidget);

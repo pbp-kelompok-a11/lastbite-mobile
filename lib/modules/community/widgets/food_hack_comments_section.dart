@@ -14,12 +14,12 @@ class FoodHackCommentsSection extends StatefulWidget {
     super.key,
     required this.postId,
     required this.onCountChanged,
-    this.onSent,
+    this.onChanged,
   });
 
   final int postId;
   final ValueChanged<int> onCountChanged;
-  final VoidCallback? onSent;
+  final VoidCallback? onChanged;
 
   @override
   State<FoodHackCommentsSection> createState() =>
@@ -28,11 +28,17 @@ class FoodHackCommentsSection extends StatefulWidget {
 
 class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   final _draft = TextEditingController();
+  final _editDraft = TextEditingController();
+  final _composerKey = GlobalKey();
   late final CommunityApi _api;
   late Future<FoodHackCommentList> _comments;
-  bool _isSending = false;
+  bool _isSaving = false;
+  bool _isDeleting = false;
   bool _isReloading = false;
+  int? _editingId;
   String? _error;
+
+  bool get _isMutating => _isSaving || _isDeleting;
 
   @override
   void initState() {
@@ -44,6 +50,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   @override
   void dispose() {
     _draft.dispose();
+    _editDraft.dispose();
     super.dispose();
   }
 
@@ -69,9 +76,35 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     }
   }
 
-  Future<void> _send() async {
-    if (_isSending) return;
-    final content = _draft.text.trim();
+  void _startEditing(FoodHackComment comment) {
+    if (_isMutating) return;
+    _editDraft.text = comment.content;
+    setState(() {
+      _editingId = comment.id;
+      _error = null;
+    });
+    final composerContext = _composerKey.currentContext;
+    if (composerContext != null) {
+      Scrollable.ensureVisible(
+        composerContext,
+        duration: const Duration(milliseconds: 220),
+      );
+    }
+  }
+
+  void _cancelEditing() {
+    _editDraft.clear();
+    setState(() {
+      _editingId = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _save() async {
+    if (_isMutating) return;
+    final editingId = _editingId;
+    final draft = editingId == null ? _draft : _editDraft;
+    final content = draft.text.trim();
     if (content.isEmpty || content.runes.length > 2000) {
       setState(() {
         _error = content.isEmpty
@@ -82,35 +115,105 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     }
 
     setState(() {
-      _isSending = true;
+      _isSaving = true;
       _error = null;
     });
     try {
-      final count = await _api.createFoodHackComment(widget.postId, content);
+      final count = editingId == null
+          ? await _api.createFoodHackComment(widget.postId, content)
+          : await _api.updateFoodHackComment(widget.postId, editingId, content);
       if (!mounted) return;
-      _draft.clear();
-      widget.onCountChanged(count);
-      widget.onSent?.call();
+      if (editingId == null) {
+        draft.clear();
+      } else {
+        _cancelEditing();
+      }
+      await _refreshAfterMutation(count);
+    } on FoodHackCommentNotFound {
+      if (!mounted) return;
+      setState(() => _error = 'Komentar tidak ditemukan.');
       await _reload();
     } on FoodHackNotFound {
       if (mounted) setState(() => _error = 'Food Hack tidak ditemukan.');
     } on FoodHackMutationFailure catch (error) {
       if (mounted) {
         setState(() {
-          _error = error.content ?? error.message ?? 'Komentar gagal dikirim.';
+          _error = error.content ?? error.message ?? 'Komentar gagal disimpan.';
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _error =
-              'Pengiriman belum bisa dikonfirmasi. Periksa daftar komentar.';
+              'Penyimpanan belum bisa dikonfirmasi. Periksa daftar komentar.';
         });
         await _reload();
       }
     } finally {
-      if (mounted) setState(() => _isSending = false);
+      if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _delete(FoodHackComment comment) async {
+    if (_isMutating) return;
+    setState(() => _isDeleting = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Hapus komentar?'),
+          content: const Text('Komentar ini akan dihapus secara permanen.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final count = await _api.deleteFoodHackComment(widget.postId, comment.id);
+      if (!mounted) return;
+      if (_editingId == comment.id) _cancelEditing();
+      await _refreshAfterMutation(count);
+    } on FoodHackCommentNotFound {
+      if (!mounted) return;
+      if (_editingId == comment.id) _cancelEditing();
+      _showMessage('Komentar tidak ditemukan.');
+      widget.onChanged?.call();
+      await _reload();
+    } on FoodHackNotFound {
+      if (mounted) _showMessage('Food Hack tidak ditemukan.');
+    } on FoodHackMutationFailure catch (error) {
+      if (mounted) _showMessage(error.message ?? 'Komentar gagal dihapus.');
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Penghapusan belum bisa dikonfirmasi.');
+        await _reload();
+      }
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
+    }
+  }
+
+  Future<void> _refreshAfterMutation(int count) async {
+    widget.onCountChanged(count);
+    widget.onChanged?.call();
+    await _reload();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -170,7 +273,12 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
                   const Text('Belum ada komentar.',
                       style: CommunityStyles.body),
                 for (final comment in data.comments)
-                  _CommentCard(comment: comment),
+                  _CommentCard(
+                    comment: comment,
+                    showActions: comment.canEdit && data.canComment && !isGuest,
+                    onEdit: _isMutating ? null : () => _startEditing(comment),
+                    onDelete: _isMutating ? null : () => _delete(comment),
+                  ),
               ],
             );
           },
@@ -180,21 +288,24 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   }
 
   Widget _composer() {
+    final isEditing = _editingId != null;
     const border = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(12)),
       borderSide: BorderSide(color: CommunityStyles.line),
     );
     return Column(
+      key: _composerKey,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
-          controller: _draft,
-          readOnly: _isSending,
+          key: ValueKey(_editingId),
+          controller: isEditing ? _editDraft : _draft,
+          readOnly: _isMutating,
           minLines: 2,
           maxLines: 5,
           style: CommunityStyles.body,
           decoration: InputDecoration(
-            labelText: 'Tulis komentar',
+            labelText: isEditing ? 'Edit komentar' : 'Tulis komentar',
             border: border,
             enabledBorder: border,
             filled: true,
@@ -207,11 +318,25 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
           },
         ),
         const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _isSending ? null : _send,
-          style:
-              FilledButton.styleFrom(backgroundColor: CommunityStyles.action),
-          child: Text(_isSending ? 'Mengirim…' : 'Kirim komentar'),
+        Wrap(
+          spacing: 8,
+          children: [
+            FilledButton(
+              onPressed: _isMutating ? null : _save,
+              style: FilledButton.styleFrom(
+                  backgroundColor: CommunityStyles.action),
+              child: Text(
+                isEditing
+                    ? (_isSaving ? 'Menyimpan…' : 'Simpan komentar')
+                    : (_isSaving ? 'Mengirim…' : 'Kirim komentar'),
+              ),
+            ),
+            if (isEditing)
+              TextButton(
+                onPressed: _isMutating ? null : _cancelEditing,
+                child: const Text('Batal edit'),
+              ),
+          ],
         ),
       ],
     );
@@ -219,9 +344,17 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
 }
 
 class _CommentCard extends StatelessWidget {
-  const _CommentCard({required this.comment});
+  const _CommentCard({
+    required this.comment,
+    required this.showActions,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final FoodHackComment comment;
+  final bool showActions;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -248,6 +381,20 @@ class _CommentCard extends StatelessWidget {
             ),
           const SizedBox(height: 4),
           Text(comment.content, style: CommunityStyles.body),
+          if (showActions)
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton(onPressed: onEdit, child: const Text('Edit')),
+                TextButton(
+                  onPressed: onDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  child: const Text('Hapus'),
+                ),
+              ],
+            ),
         ],
       ),
     );
