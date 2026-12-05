@@ -13,7 +13,8 @@ class CommunityPostCard extends StatelessWidget {
         merchantName = null,
         rating = null,
         appreciationCount = post.upvoteCount,
-        hasUpvoted = post.hasUpvoted;
+        hasUpvoted = post.hasUpvoted,
+        commentCount = post.commentCount;
 
   CommunityPostCard.review(VerifiedReview post, {super.key})
       : title = post.title,
@@ -24,6 +25,7 @@ class CommunityPostCard extends StatelessWidget {
         rating = post.rating,
         appreciationCount = null,
         hasUpvoted = false,
+        commentCount = null,
         onTap = null;
 
   final String title;
@@ -34,6 +36,7 @@ class CommunityPostCard extends StatelessWidget {
   final int? rating;
   final int? appreciationCount;
   final bool hasUpvoted;
+  final int? commentCount;
   final VoidCallback? onTap;
 
   @override
@@ -133,7 +136,9 @@ class CommunityPostCard extends StatelessWidget {
                         ],
                         Flexible(
                           child: Text(
-                            '$count apresiasi',
+                            commentCount == null
+                                ? '$count apresiasi'
+                                : '$count apresiasi · $commentCount komentar',
                             style: CommunityStyles.body.copyWith(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,

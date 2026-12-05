@@ -33,6 +33,7 @@ class FoodHack extends CommunityPost {
     required super.createdAt,
     required this.upvoteCount,
     this.hasUpvoted = false,
+    this.commentCount,
   });
 
   factory FoodHack.fromJson(Map<String, dynamic> json) {
@@ -43,12 +44,14 @@ class FoodHack extends CommunityPost {
       author: json['author'] as String,
       upvoteCount: json['upvote_count'] as int,
       hasUpvoted: json['has_upvoted'] as bool? ?? false,
+      commentCount: json['comment_count'] as int?,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
 
   final int upvoteCount;
   final bool hasUpvoted;
+  final int? commentCount;
 }
 
 /// Detail Food Hack beserta hitungan dan izin untuk sesi yang membukanya.

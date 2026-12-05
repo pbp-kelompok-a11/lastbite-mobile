@@ -7,6 +7,7 @@ import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_app_bar.dart';
 import '../widgets/community_styles.dart';
+import '../widgets/food_hack_comments_section.dart';
 import 'food_hack_form_page.dart';
 
 class FoodHackDetailPage extends StatefulWidget {
@@ -20,11 +21,13 @@ class FoodHackDetailPage extends StatefulWidget {
 }
 
 class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
+  final _commentsKey = GlobalKey();
   late final CommunityApi _api;
   late Future<FoodHackDetail> _detail;
   bool _isDeleting = false;
   bool _isTogglingUpvote = false;
   ({bool hasUpvoted, int upvoteCount})? _upvote;
+  int? _commentCount;
 
   bool get _isMutating => _isDeleting || _isTogglingUpvote;
 
@@ -40,11 +43,22 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     setState(() {
       _detail = result;
       _upvote = null;
+      _commentCount = null;
     });
     try {
       await result;
     } catch (_) {
       // FutureBuilder menampilkan error setelah terhubung ke Future ini.
+    }
+  }
+
+  void _scrollToComments() {
+    final context = _commentsKey.currentContext;
+    if (context != null) {
+      Scrollable.ensureVisible(
+        context,
+        duration: const Duration(milliseconds: 220),
+      );
     }
   }
 
@@ -166,6 +180,18 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
                   detail: detail,
                   hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
                   upvoteCount: _upvote?.upvoteCount ?? detail.post.upvoteCount,
+                  commentCount: _commentCount ?? detail.commentCount,
+                  onShowComments: _scrollToComments,
+                  comments: FoodHackCommentsSection(
+                    key: _commentsKey,
+                    postId: widget.postId,
+                    onCountChanged: (count) {
+                      if (_commentCount != count) {
+                        setState(() => _commentCount = count);
+                      }
+                    },
+                    onSent: widget.onChanged,
+                  ),
                   onUpvote: _isMutating ? null : _toggleUpvote,
                   onEdit: _isMutating ? null : () => _edit(detail.post),
                   onDelete: _isMutating ? null : _delete,
@@ -213,6 +239,9 @@ class _FoodHackContent extends StatelessWidget {
     required this.detail,
     required this.hasUpvoted,
     required this.upvoteCount,
+    required this.commentCount,
+    required this.onShowComments,
+    required this.comments,
     required this.onUpvote,
     required this.onEdit,
     required this.onDelete,
@@ -221,6 +250,9 @@ class _FoodHackContent extends StatelessWidget {
   final FoodHackDetail detail;
   final bool hasUpvoted;
   final int upvoteCount;
+  final int commentCount;
+  final VoidCallback onShowComments;
+  final Widget comments;
   final VoidCallback? onUpvote;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -313,10 +345,17 @@ class _FoodHackContent extends StatelessWidget {
                       foreground: Colors.white,
                       icon: Icons.arrow_upward,
                     ),
-                  _DetailCount(
-                    text: '${detail.commentCount} komentar',
-                    background: CommunityStyles.pill,
-                    foreground: CommunityStyles.ink,
+                  TextButton(
+                    onPressed: onShowComments,
+                    style: TextButton.styleFrom(
+                      backgroundColor: CommunityStyles.pill,
+                      foregroundColor: CommunityStyles.ink,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      textStyle: CommunityStyles.body
+                          .copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    child: Text('$commentCount komentar'),
                   ),
                 ],
               ),
@@ -342,6 +381,8 @@ class _FoodHackContent extends StatelessWidget {
                   ],
                 ),
               ],
+              const SizedBox(height: 18),
+              comments,
             ],
           ),
         ),

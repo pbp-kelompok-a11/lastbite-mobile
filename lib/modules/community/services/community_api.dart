@@ -5,6 +5,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import '../../../core/api_config.dart';
 import '../models/community_feed.dart';
 import '../models/community_models.dart';
+import '../models/food_hack_comment.dart';
 
 class FoodHackNotFound implements Exception {
   const FoodHackNotFound();
@@ -61,6 +62,26 @@ class CommunityApi {
     throw _mutationFailure(response);
   }
 
+  Future<FoodHackCommentList> fetchFoodHackComments(int id) async {
+    final response = await _request
+        .get(ApiConfig.url('/api/community/food-hacks/$id/comments/'))
+        .timeout(const Duration(seconds: 10));
+    return FoodHackCommentList.fromJson(_foodHackResponse(response));
+  }
+
+  Future<int> createFoodHackComment(int id, String content) async {
+    final response = await _postFoodHack(
+      '/api/community/food-hacks/$id/comments/',
+      {'content': content},
+    );
+    final commentId = response['id'];
+    final count = response['comment_count'];
+    if (commentId is int && commentId > 0 && count is int && count > 0) {
+      return count;
+    }
+    throw _mutationFailure(response);
+  }
+
   Future<int> _mutateFoodHack(String path, Map<String, String> fields) async {
     final response = await _postFoodHack(path, fields);
     final id = response['id'];
@@ -74,13 +95,7 @@ class CommunityApi {
     final response = await _request
         .postJson(ApiConfig.url(path), jsonEncode(fields))
         .timeout(const Duration(seconds: 15));
-    if (response is! Map<String, dynamic>) {
-      throw const FormatException('Respons perubahan Food Hack tidak valid.');
-    }
-    if (response['code'] == 'food_hack_not_found') {
-      throw const FoodHackNotFound();
-    }
-    return response;
+    return _foodHackResponse(response);
   }
 
   FoodHackMutationFailure _mutationFailure(Map<String, dynamic> response) {
@@ -104,6 +119,10 @@ class CommunityApi {
     final response = await _request
         .get(ApiConfig.url('/api/community/food-hacks/$id/'))
         .timeout(const Duration(seconds: 10));
+    return FoodHackDetail.fromJson(_foodHackResponse(response));
+  }
+
+  Map<String, dynamic> _foodHackResponse(Object? response) {
     if (response is! Map<String, dynamic>) {
       throw const FormatException('Respons detail Food Hack tidak valid.');
     }
@@ -111,7 +130,7 @@ class CommunityApi {
     if (response['code'] == 'food_hack_not_found') {
       throw const FoodHackNotFound();
     }
-    return FoodHackDetail.fromJson(response);
+    return response;
   }
 
   Future<CommunityFeedPage> fetchFeed({

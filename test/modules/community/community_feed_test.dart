@@ -39,17 +39,38 @@ Map<String, dynamic> _page(
 }) =>
     {'page': page, 'total_pages': totalPages, 'results': posts};
 
+Map<String, dynamic> _comment(
+  int id,
+  String content, {
+  int? parentId,
+  String? parentAuthor,
+}) =>
+    {
+      'id': id,
+      'author': 'Nadia',
+      'content': content,
+      'created_at': '2026-12-02T04:30:00Z',
+      'parent_id': parentId,
+      'parent_author': parentAuthor,
+      'can_edit': false,
+    };
+
 class _FeedRequest extends CookieRequest {
-  _FeedRequest(this.respond, {this.publish});
+  _FeedRequest(this.respond, {this.publish, this.comments});
 
   final Future<dynamic> Function(Uri url) respond;
   final Future<dynamic> Function(Uri url, Map<String, dynamic> data)? publish;
+  final Future<dynamic> Function(Uri url)? comments;
   final urls = <Uri>[];
 
   @override
   Future<dynamic> get(String url) {
     final uri = Uri.parse(url);
     urls.add(uri);
+    if (uri.path.endsWith('/comments/')) {
+      return comments?.call(uri) ??
+          Future.value({'results': [], 'can_comment': false});
+    }
     return respond(uri);
   }
 
@@ -278,7 +299,11 @@ void main() {
         page: page,
         totalPages: 2,
       );
-    });
+    },
+        comments: (url) async => {
+              'results': [_comment(1, 'Bagus!'), _comment(2, 'Terima kasih.')],
+              'can_comment': false,
+            });
     await _showFeed(tester, request);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
@@ -630,6 +655,121 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('7 apresiasi'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Sudah diapresiasi')), findsNothing);
+  });
+
+  testWidgets('Guest bisa membaca komentar dan balasan dari web setelah retry',
+      (tester) async {
+    var loads = 0;
+    final request = _FeedRequest(
+      (url) async => url.path == '/api/community/food-hacks/1/'
+          ? {
+              ..._foodHack('Simpan roti'),
+              'author_id': 1,
+              'comment_count': 2,
+              'can_edit': false,
+            }
+          : _page([_foodHack('Simpan roti')]),
+      comments: (url) async {
+        if (++loads == 1) throw Exception('Offline');
+        return {
+          'results': [
+            _comment(1, 'Tipsnya berguna.'),
+            _comment(2, 'Terima kasih!', parentId: 1, parentAuthor: 'Nadia'),
+          ],
+          'can_comment': false,
+        };
+      },
+    );
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+    expect(find.text('Simpan roti'), findsOneWidget);
+    expect(find.text('Komentar gagal dimuat.'), findsOneWidget);
+    await tester.tap(find.text('Coba muat komentar lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tipsnya berguna.'), findsOneWidget);
+    expect(find.text('Membalas Nadia'), findsOneWidget);
+    expect(find.text('Masuk untuk berkomentar'), findsOneWidget);
+    expect(find.text('Kirim komentar'), findsNothing);
+  });
+
+  testWidgets('Komentar valid mengubah daftar dan hitungan setelah sukses',
+      (tester) async {
+    final response = Completer<void>();
+    final items = <Map<String, dynamic>>[];
+    final submitted = <String>[];
+    final request = _FeedRequest(
+      (url) async {
+        final post = {
+          ..._foodHack('Simpan roti'),
+          'comment_count': items.length
+        };
+        return url.path == '/api/community/food-hacks/1/'
+            ? {...post, 'author_id': 1, 'can_edit': false}
+            : _page([post]);
+      },
+      comments: (url) async => {
+        'results': List<Map<String, dynamic>>.of(items),
+        'can_comment': true,
+      },
+      publish: (url, fields) async {
+        expect(url.path, '/api/community/food-hacks/1/comments/');
+        submitted.add(fields['content'] as String);
+        if (submitted.length == 1) {
+          return {
+            'content': ['Isi perlu diperbaiki.']
+          };
+        }
+        await response.future;
+        items.add(_comment(1, submitted.last));
+        return {'id': 1, 'comment_count': 1};
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada komentar.'), findsOneWidget);
+
+    final input = find.byType(TextField);
+    final send = find.text('Kirim komentar');
+    await tester.enterText(input, '   ');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Komentar wajib diisi.'), findsOneWidget);
+    await tester.enterText(input, 'x' * 2001);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Komentar maksimal 2.000 karakter.'), findsOneWidget);
+    expect(submitted, isEmpty);
+
+    await tester.enterText(input, '  Tipsnya berguna.  ');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Isi perlu diperbaiki.'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text,
+        '  Tipsnya berguna.  ');
+    expect(find.text('0 komentar'), findsOneWidget);
+
+    await tester.tap(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Mengirim…'), findsOneWidget);
+    expect(submitted, ['Tipsnya berguna.', 'Tipsnya berguna.']);
+    expect(find.text('0 komentar'), findsOneWidget);
+
+    response.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('1 komentar'), findsOneWidget);
+    expect(find.text('Tipsnya berguna.'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text, isEmpty);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 apresiasi · 1 komentar'), findsOneWidget);
   });
 
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {
