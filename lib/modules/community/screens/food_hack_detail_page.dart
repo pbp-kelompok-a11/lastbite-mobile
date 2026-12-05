@@ -7,11 +7,13 @@ import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_app_bar.dart';
 import '../widgets/community_styles.dart';
+import 'food_hack_form_page.dart';
 
 class FoodHackDetailPage extends StatefulWidget {
-  const FoodHackDetailPage({super.key, required this.postId});
+  const FoodHackDetailPage({super.key, required this.postId, this.onChanged});
 
   final int postId;
+  final VoidCallback? onChanged;
 
   @override
   State<FoodHackDetailPage> createState() => _FoodHackDetailPageState();
@@ -20,6 +22,7 @@ class FoodHackDetailPage extends StatefulWidget {
 class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   late final CommunityApi _api;
   late Future<FoodHackDetail> _detail;
+  bool _isDeleting = false;
 
   @override
   void initState() {
@@ -40,57 +43,131 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     }
   }
 
+  Future<void> _edit(FoodHack post) async {
+    final id = await Navigator.of(context).push(
+      MaterialPageRoute<int>(builder: (_) => FoodHackFormPage(post: post)),
+    );
+    if (!mounted || id == null) return;
+
+    widget.onChanged?.call();
+    _showMessage('Perubahan Food Hack disimpan.');
+    await _retry();
+  }
+
+  Future<void> _delete() async {
+    if (_isDeleting) return;
+    setState(() => _isDeleting = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Hapus Food Hack?'),
+          content: const Text('Postingan ini akan dihapus secara permanen.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+
+      await _api.deleteFoodHack(widget.postId);
+      if (!mounted) return;
+      widget.onChanged?.call();
+      _showMessage('Food Hack berhasil dihapus.');
+      Navigator.of(context).pop();
+    } on FoodHackNotFound {
+      if (!mounted) return;
+      widget.onChanged?.call();
+      await _retry();
+    } on FoodHackMutationFailure catch (error) {
+      if (mounted) _showMessage(error.message ?? 'Food Hack gagal dihapus.');
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Penghapusan belum bisa dikonfirmasi. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: CommunityStyles.cream,
-      appBar: buildCommunityAppBar(context),
-      drawer: const AppDrawer(currentId: 'community'),
-      body: SafeArea(
-        top: false,
-        child: FutureBuilder<FoodHackDetail>(
-          future: _detail,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: CircularProgressIndicator(
-                  color: CommunityStyles.ink,
-                  semanticsLabel: 'Memuat detail Food Hack',
+    return PopScope(
+      canPop: !_isDeleting,
+      child: Scaffold(
+        backgroundColor: CommunityStyles.cream,
+        appBar: buildCommunityAppBar(context, accountEnabled: !_isDeleting),
+        drawer: const AppDrawer(currentId: 'community'),
+        drawerEnableOpenDragGesture: !_isDeleting,
+        body: SafeArea(
+          top: false,
+          child: FutureBuilder<FoodHackDetail>(
+            future: _detail,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(
+                    color: CommunityStyles.ink,
+                    semanticsLabel: 'Memuat detail Food Hack',
+                  ),
+                );
+              }
+              final detail = snapshot.data;
+              if (detail != null) {
+                return _FoodHackContent(
+                  detail: detail,
+                  onEdit: _isDeleting ? null : () => _edit(detail.post),
+                  onDelete: _isDeleting ? null : _delete,
+                );
+              }
+
+              final missing = snapshot.error is FoodHackNotFound;
+              return Center(
+                child: SingleChildScrollView(
+                  padding:
+                      const EdgeInsets.all(CommunityStyles.horizontalPadding),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        missing
+                            ? 'Food Hack tidak ditemukan.'
+                            : 'Detail Food Hack gagal dimuat.',
+                        style: CommunityStyles.body,
+                        textAlign: TextAlign.center,
+                      ),
+                      if (!missing)
+                        TextButton(
+                          onPressed: _retry,
+                          child: const Text('Coba lagi'),
+                        ),
+                      TextButton(
+                        onPressed: () => Navigator.maybePop(context),
+                        child: const Text('Kembali ke Community'),
+                      ),
+                    ],
+                  ),
                 ),
               );
-            }
-            final detail = snapshot.data;
-            if (detail != null) return _FoodHackContent(detail: detail);
-
-            final missing = snapshot.error is FoodHackNotFound;
-            return Center(
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.all(CommunityStyles.horizontalPadding),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      missing
-                          ? 'Food Hack tidak ditemukan.'
-                          : 'Detail Food Hack gagal dimuat.',
-                      style: CommunityStyles.body,
-                      textAlign: TextAlign.center,
-                    ),
-                    if (!missing)
-                      TextButton(
-                        onPressed: _retry,
-                        child: const Text('Coba lagi'),
-                      ),
-                    TextButton(
-                      onPressed: () => Navigator.maybePop(context),
-                      child: const Text('Kembali ke Community'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -98,9 +175,15 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
 }
 
 class _FoodHackContent extends StatelessWidget {
-  const _FoodHackContent({required this.detail});
+  const _FoodHackContent({
+    required this.detail,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final FoodHackDetail detail;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -181,6 +264,28 @@ class _FoodHackContent extends StatelessWidget {
                   ),
                 ],
               ),
+              if (detail.canEdit) ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit Food Hack'),
+                    ),
+                    TextButton.icon(
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Hapus Food Hack'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

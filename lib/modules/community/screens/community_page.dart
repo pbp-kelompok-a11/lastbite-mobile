@@ -97,7 +97,12 @@ class _CommunityPageState extends State<CommunityPage> {
   void _openFoodHackDetail(int postId) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => FoodHackDetailPage(postId: postId),
+        builder: (_) => FoodHackDetailPage(
+          postId: postId,
+          onChanged: () {
+            if (mounted) unawaited(_loadPage(_requestedPage));
+          },
+        ),
       ),
     );
   }

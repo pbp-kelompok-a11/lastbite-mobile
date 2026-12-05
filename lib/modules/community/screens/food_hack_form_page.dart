@@ -3,14 +3,17 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
+import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_app_bar.dart';
 import '../widgets/community_bottom_action.dart';
 import '../widgets/community_styles.dart';
 
-/// Form untuk menerbitkan Food Hack dan mengembalikan ID dari Django.
+/// Form untuk menerbitkan atau mengedit Food Hack.
 class FoodHackFormPage extends StatefulWidget {
-  const FoodHackFormPage({super.key});
+  const FoodHackFormPage({super.key, this.post});
+
+  final FoodHack? post;
 
   @override
   State<FoodHackFormPage> createState() => _FoodHackFormPageState();
@@ -18,12 +21,21 @@ class FoodHackFormPage extends StatefulWidget {
 
 class _FoodHackFormPageState extends State<FoodHackFormPage> {
   final _form = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _content = TextEditingController();
+  late final TextEditingController _title;
+  late final TextEditingController _content;
   bool _isSubmitting = false;
   String? _titleError;
   String? _contentError;
   String? _submitError;
+
+  bool get _isEditing => widget.post != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _title = TextEditingController(text: widget.post?.title);
+    _content = TextEditingController(text: widget.post?.content);
+  }
 
   @override
   void dispose() {
@@ -32,7 +44,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
     super.dispose();
   }
 
-  Future<void> _publish() async {
+  Future<void> _submit() async {
     if (_isSubmitting || !_form.currentState!.validate()) return;
 
     final api = CommunityApi(context.read<CookieRequest>());
@@ -44,12 +56,20 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
     });
 
     try {
-      final id = await api.createFoodHack(
-        title: _title.text.trim(),
-        content: _content.text.trim(),
-      );
+      final post = widget.post;
+      final title = _title.text.trim();
+      final content = _content.text.trim();
+      final id = post == null
+          ? await api.createFoodHack(title: title, content: content)
+          : await api.updateFoodHack(post.id, title: title, content: content);
       if (mounted) Navigator.of(context).pop(id);
-    } on FoodHackPublishFailure catch (error) {
+    } on FoodHackNotFound {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _submitError = 'Food Hack tidak ditemukan.';
+      });
+    } on FoodHackMutationFailure catch (error) {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
@@ -57,15 +77,18 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
         _contentError = error.content;
         _submitError = error.message;
         if (_titleError == null && _contentError == null) {
-          _submitError ??= 'Food Hack gagal diterbitkan. Coba lagi.';
+          _submitError ??= _isEditing
+              ? 'Perubahan gagal disimpan. Coba lagi.'
+              : 'Food Hack gagal diterbitkan. Coba lagi.';
         }
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
-        _submitError =
-            'Penerbitan belum bisa dikonfirmasi. Periksa feed sebelum mencoba lagi.';
+        _submitError = _isEditing
+            ? 'Penyimpanan belum bisa dikonfirmasi. Coba lagi.'
+            : 'Penerbitan belum bisa dikonfirmasi. Periksa feed sebelum mencoba lagi.';
       });
     }
   }
@@ -80,8 +103,10 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
         drawer: const AppDrawer(currentId: 'community'),
         drawerEnableOpenDragGesture: !_isSubmitting,
         bottomNavigationBar: CommunityBottomAction(
-          label: _isSubmitting ? 'Menerbitkan…' : 'Terbitkan',
-          onPressed: _isSubmitting ? null : _publish,
+          label: _isEditing
+              ? (_isSubmitting ? 'Menyimpan…' : 'Simpan perubahan')
+              : (_isSubmitting ? 'Menerbitkan…' : 'Terbitkan'),
+          onPressed: _isSubmitting ? null : _submit,
         ),
         body: SafeArea(
           top: false,
@@ -100,7 +125,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Tulis Food Hack',
+                        _isEditing ? 'Edit Food Hack' : 'Tulis Food Hack',
                         style: CommunityStyles.heading.copyWith(
                           fontSize: 34,
                           height: 1.15,
@@ -108,7 +133,9 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Bagikan cara menyimpan atau mengolah makanan.',
+                        _isEditing
+                            ? 'Perbarui judul dan isi Food Hack.'
+                            : 'Bagikan cara menyimpan atau mengolah makanan.',
                         style: CommunityStyles.body
                             .copyWith(color: CommunityStyles.muted),
                       ),

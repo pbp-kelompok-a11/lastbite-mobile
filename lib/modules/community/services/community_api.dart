@@ -10,8 +10,8 @@ class FoodHackNotFound implements Exception {
   const FoodHackNotFound();
 }
 
-class FoodHackPublishFailure implements Exception {
-  const FoodHackPublishFailure({this.title, this.content, this.message});
+class FoodHackMutationFailure implements Exception {
+  const FoodHackMutationFailure({this.title, this.content, this.message});
 
   final String? title;
   final String? content;
@@ -24,21 +24,44 @@ class CommunityApi {
 
   final CookieRequest _request;
 
-  Future<int> createFoodHack(
-      {required String title, required String content}) async {
+  Future<int> createFoodHack({required String title, required String content}) {
+    return _mutateFoodHack(
+      '/api/community/food-hacks/',
+      {'title': title, 'content': content},
+    );
+  }
+
+  Future<int> updateFoodHack(
+    int id, {
+    required String title,
+    required String content,
+  }) {
+    return _mutateFoodHack(
+      '/api/community/food-hacks/$id/edit/',
+      {'title': title, 'content': content},
+    );
+  }
+
+  Future<void> deleteFoodHack(int id) async {
+    await _mutateFoodHack('/api/community/food-hacks/$id/delete/', {});
+  }
+
+  // Gunakan POST JSON untuk aksi edit dan hapus karena klien sesi bersama
+  // menyediakan postJson serta mendekode isi respons.
+  Future<int> _mutateFoodHack(String path, Map<String, String> fields) async {
     final response = await _request
-        .postJson(
-          ApiConfig.url('/api/community/food-hacks/'),
-          jsonEncode({'title': title, 'content': content}),
-        )
+        .postJson(ApiConfig.url(path), jsonEncode(fields))
         .timeout(const Duration(seconds: 15));
     if (response is! Map<String, dynamic>) {
-      throw const FormatException('Respons penerbitan Food Hack tidak valid.');
+      throw const FormatException('Respons perubahan Food Hack tidak valid.');
+    }
+    if (response['code'] == 'food_hack_not_found') {
+      throw const FoodHackNotFound();
     }
     final id = response['id'];
     if (id is int && id > 0) return id;
 
-    throw FoodHackPublishFailure(
+    throw FoodHackMutationFailure(
       title: _firstError(response['title']),
       content: _firstError(response['content']),
       message:

@@ -303,6 +303,8 @@ void main() {
     expect(find.byType(FoodHackDetailPage), findsOneWidget);
     expect(find.text('Judul dari detail'), findsOneWidget);
     expect(find.text('Isi terbaru dari Django.'), findsOneWidget);
+    expect(find.text('Edit Food Hack'), findsNothing);
+    expect(find.text('Hapus Food Hack'), findsNothing);
     expect(find.textContaining('7 apresiasi'), findsOneWidget);
     expect(find.text('2 komentar'), findsOneWidget);
     final requestCount = request.urls.length;
@@ -438,6 +440,112 @@ void main() {
     await tester.enterText(fields.last, 'Simpan dalam wadah kering.');
     await tester.pumpAndSettle();
     expect(find.text('Isi perlu diperbaiki.'), findsNothing);
+  });
+
+  testWidgets('Owner bisa mengedit dengan isian awal dan melihat hasil di feed',
+      (tester) async {
+    var title = 'Simpan roti';
+    var content = 'Panggang sampai renyah.';
+    final request = _FeedRequest(
+      (url) async {
+        final post = {..._foodHack(title), 'content': content};
+        if (url.path == '/api/community/food-hacks/1/') {
+          return {
+            ...post,
+            'author_id': 1,
+            'comment_count': 2,
+            'has_upvoted': false,
+            'can_edit': true,
+          };
+        }
+        return _page([post]);
+      },
+      publish: (url, fields) async {
+        expect(url.path, '/api/community/food-hacks/1/edit/');
+        title = fields['title'] as String;
+        content = fields['content'] as String;
+        return {'id': 1};
+      },
+    );
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit Food Hack'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    expect(tester.widget<TextFormField>(fields.first).controller?.text, title);
+    expect(tester.widget<TextFormField>(fields.last).controller?.text, content);
+    await tester.enterText(fields.first, '  Bekukan roti  ');
+    await tester.enterText(fields.last, 'Masukkan ke dalam freezer.');
+    await tester.tap(find.text('Simpan perubahan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bekukan roti'), findsOneWidget);
+    expect(find.text('Masukkan ke dalam freezer.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bekukan roti'), findsOneWidget);
+    expect(find.text('Simpan roti'), findsNothing);
+  });
+
+  testWidgets(
+      'Hapus hanya mengubah feed setelah konfirmasi dan sukses dari API',
+      (tester) async {
+    var attempts = 0;
+    var deleted = false;
+    final post = _foodHack('Simpan roti');
+    final request = _FeedRequest(
+      (url) async {
+        if (url.path == '/api/community/food-hacks/1/') {
+          return {
+            ...post,
+            'author_id': 1,
+            'comment_count': 0,
+            'has_upvoted': false,
+            'can_edit': true,
+          };
+        }
+        return _page(deleted ? [] : [post]);
+      },
+      publish: (url, fields) async {
+        expect(url.path, '/api/community/food-hacks/1/delete/');
+        expect(fields, isEmpty);
+        attempts++;
+        if (attempts == 1) return {'detail': 'Gagal menghapus.'};
+        deleted = true;
+        return {'id': 1};
+      },
+    );
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+
+    final delete = find.text('Hapus Food Hack');
+    final confirm = find.widgetWithText(FilledButton, 'Hapus');
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(attempts, 0);
+    expect(find.text('Simpan roti'), findsOneWidget);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('Gagal menghapus.'), findsOneWidget);
+    expect(find.text('Simpan roti'), findsOneWidget);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('Simpan roti'), findsNothing);
+    expect(find.text('Belum ada postingan Community.'), findsOneWidget);
   });
 
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {
