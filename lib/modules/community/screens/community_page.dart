@@ -10,10 +10,12 @@ import '../models/community_feed.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_app_bar.dart';
+import '../widgets/community_bottom_action.dart';
 import '../widgets/community_feed_controls.dart';
 import '../widgets/community_post_card.dart';
 import '../widgets/community_styles.dart';
 import 'food_hack_detail_page.dart';
+import 'food_hack_form_page.dart';
 
 /// Menampilkan Food Hack dan ulasan terverifikasi pada halaman Community.
 class CommunityPage extends StatefulWidget {
@@ -92,16 +94,46 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
+  void _openFoodHackDetail(int postId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FoodHackDetailPage(postId: postId),
+      ),
+    );
+  }
+
+  Future<void> _openFoodHackForm() async {
+    final postId = await Navigator.of(context).push(
+      MaterialPageRoute<int>(builder: (_) => const FoodHackFormPage()),
+    );
+    if (!mounted || postId == null) return;
+
+    // Muat ulang halaman aktif tanpa mengubah pilihan filter atau posisi feed.
+    unawaited(_loadPage(_requestedPage));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Food Hack berhasil diterbitkan.')),
+    );
+    _openFoodHackDetail(postId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
     final isGuest = !request.loggedIn;
-    final isMerchant =
-        request.loggedIn && request.jsonData['role'] == 'merchant';
+    final role = request.jsonData['role'];
+    final isMerchant = !isGuest && role == 'merchant';
+    final canCreateFoodHack =
+        !isGuest && (role == 'customer' || role == 'merchant');
     return Scaffold(
       backgroundColor: CommunityStyles.cream,
       appBar: buildCommunityAppBar(context),
       drawer: const AppDrawer(currentId: 'community'),
+      bottomNavigationBar: canCreateFoodHack
+          ? CommunityBottomAction(
+              label: 'Tulis Food Hack',
+              onPressed: _openFoodHackForm,
+            )
+          : null,
       body: SafeArea(
         top: false,
         child: Center(
@@ -237,11 +269,7 @@ class _CommunityPageState extends State<CommunityPage> {
           return switch (feed.posts[index]) {
             FoodHack post => CommunityPostCard.foodHack(
                 post,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => FoodHackDetailPage(postId: post.id),
-                  ),
-                ),
+                onTap: () => _openFoodHackDetail(post.id),
               ),
             VerifiedReview post => CommunityPostCard.review(post),
           };

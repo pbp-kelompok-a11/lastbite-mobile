@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:lastbite_mobile/auth/screens/login_page.dart';
 import 'package:lastbite_mobile/modules/community/models/community_feed.dart';
 import 'package:lastbite_mobile/modules/community/screens/community_page.dart';
 import 'package:lastbite_mobile/modules/community/screens/food_hack_detail_page.dart';
+import 'package:lastbite_mobile/modules/community/screens/food_hack_form_page.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -38,9 +40,10 @@ Map<String, dynamic> _page(
     {'page': page, 'total_pages': totalPages, 'results': posts};
 
 class _FeedRequest extends CookieRequest {
-  _FeedRequest(this.respond);
+  _FeedRequest(this.respond, {this.publish});
 
   final Future<dynamic> Function(Uri url) respond;
+  final Future<dynamic> Function(Uri url, Map<String, dynamic> data)? publish;
   final urls = <Uri>[];
 
   @override
@@ -48,6 +51,12 @@ class _FeedRequest extends CookieRequest {
     final uri = Uri.parse(url);
     urls.add(uri);
     return respond(uri);
+  }
+
+  @override
+  Future<dynamic> postJson(String url, dynamic data) {
+    return publish!(
+        Uri.parse(url), jsonDecode(data as String) as Map<String, dynamic>);
   }
 }
 
@@ -108,6 +117,7 @@ void main() {
 
     expect(find.text('Belum ada postingan Community.'), findsOneWidget);
     expect(find.text('Milikku'), findsNothing);
+    expect(find.text('Tulis Food Hack'), findsNothing);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
     await tester.pumpAndSettle();
@@ -332,6 +342,102 @@ void main() {
     await tester.tap(find.text('Kembali ke Community'));
     await tester.pumpAndSettle();
     expect(find.text('Olah roti sisa'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Customer dapat menerbitkan satu post dari form lalu membuka detail',
+      (tester) async {
+    final saved = Completer<Map<String, dynamic>>();
+    final postBodies = <Map<String, dynamic>>[];
+    final request = _FeedRequest(
+      (url) async {
+        if (url.path == '/api/community/food-hacks/42/') {
+          return {
+            ..._foodHack('Simpan roti', id: 42),
+            'content': 'Gunakan wadah tertutup.',
+            'author_id': 1,
+            'comment_count': 0,
+            'has_upvoted': false,
+            'can_edit': true,
+          };
+        }
+        return _page([]);
+      },
+      publish: (url, body) {
+        expect(url.path, '/api/community/food-hacks/');
+        postBodies.add(body);
+        return saved.future;
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tulis Food Hack'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FoodHackFormPage), findsOneWidget);
+
+    final button = find.text('Terbitkan');
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, '   ');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Judul wajib diisi.'), findsOneWidget);
+    expect(find.text('Isi Food Hack wajib diisi.'), findsOneWidget);
+
+    await tester.enterText(fields.first, 'x' * 256);
+    await tester.enterText(fields.last, 'Gunakan wadah tertutup.');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Judul maksimal 255 karakter.'), findsOneWidget);
+    expect(postBodies, isEmpty);
+
+    await tester.enterText(fields.first, '  Simpan roti  ');
+    await tester.enterText(fields.last, '  Gunakan wadah tertutup.  ');
+    await tester.tap(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Menerbitkan…'), findsOneWidget);
+    expect(postBodies, [
+      {'title': 'Simpan roti', 'content': 'Gunakan wadah tertutup.'},
+    ]);
+
+    saved.complete({'id': 42});
+    await tester.pumpAndSettle();
+    expect(find.byType(FoodHackDetailPage), findsOneWidget);
+    expect(find.text('Simpan roti'), findsOneWidget);
+    expect(find.text('Food Hack berhasil diterbitkan.'), findsOneWidget);
+    expect(request.urls.where((url) => url.path == '/api/community/feed/'),
+        hasLength(2));
+  });
+
+  testWidgets('Merchant melihat error server tanpa kehilangan isian',
+      (tester) async {
+    final request = _FeedRequest(
+      (_) async => _page([]),
+      publish: (url, body) async => {
+        'content': ['Isi perlu diperbaiki.']
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'merchant'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tulis Food Hack'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'Simpan roti');
+    await tester.enterText(fields.last, 'Gunakan wadah tertutup.');
+    await tester.tap(find.text('Terbitkan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Isi perlu diperbaiki.'), findsOneWidget);
+    expect(find.text('Simpan roti'), findsOneWidget);
+    expect(find.text('Gunakan wadah tertutup.'), findsOneWidget);
+    await tester.enterText(fields.last, 'Simpan dalam wadah kering.');
+    await tester.pumpAndSettle();
+    expect(find.text('Isi perlu diperbaiki.'), findsNothing);
   });
 
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {

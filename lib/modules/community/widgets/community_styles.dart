@@ -6,6 +6,7 @@ abstract final class CommunityStyles {
   static const horizontalPadding = 20.0;
 
   static const ink = Color(0xFF123F32);
+  static const action = Color(0xFF30664F);
   static const muted = Color(0xFF606B65);
   static const cream = Color(0xFFFFFEFA);
   static const line = Color(0xFFE2E7DF);

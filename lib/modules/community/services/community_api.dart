@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../../../core/api_config.dart';
@@ -8,11 +10,49 @@ class FoodHackNotFound implements Exception {
   const FoodHackNotFound();
 }
 
+class FoodHackPublishFailure implements Exception {
+  const FoodHackPublishFailure({this.title, this.content, this.message});
+
+  final String? title;
+  final String? content;
+  final String? message;
+}
+
 /// Mengambil data Community melalui [CookieRequest] yang dipakai bersama aplikasi.
 class CommunityApi {
   const CommunityApi(this._request);
 
   final CookieRequest _request;
+
+  Future<int> createFoodHack(
+      {required String title, required String content}) async {
+    final response = await _request
+        .postJson(
+          ApiConfig.url('/api/community/food-hacks/'),
+          jsonEncode({'title': title, 'content': content}),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response is! Map<String, dynamic>) {
+      throw const FormatException('Respons penerbitan Food Hack tidak valid.');
+    }
+    final id = response['id'];
+    if (id is int && id > 0) return id;
+
+    throw FoodHackPublishFailure(
+      title: _firstError(response['title']),
+      content: _firstError(response['content']),
+      message:
+          _firstError(response['detail']) ?? _firstError(response['__all__']),
+    );
+  }
+
+  String? _firstError(Object? errors) {
+    if (errors is String && errors.isNotEmpty) return errors;
+    if (errors is List && errors.isNotEmpty && errors.first is String) {
+      return errors.first as String;
+    }
+    return null;
+  }
 
   Future<FoodHackDetail> fetchFoodHackDetail(int id) async {
     final response = await _request

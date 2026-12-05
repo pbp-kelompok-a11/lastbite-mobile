@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'community_styles.dart';
 
-AppBar buildCommunityAppBar(BuildContext context) {
+AppBar buildCommunityAppBar(BuildContext context,
+    {bool accountEnabled = true}) {
   final canGoBack = Navigator.canPop(context);
   final buttonStyle = IconButton.styleFrom(
     backgroundColor: CommunityStyles.pill,
@@ -48,7 +49,9 @@ AppBar buildCommunityAppBar(BuildContext context) {
                 tooltip: 'Menu akun dan modul',
                 icon: const Icon(Icons.person_outline, size: 21),
                 style: buttonStyle,
-                onPressed: () => Scaffold.of(context).openDrawer(),
+                onPressed: accountEnabled
+                    ? () => Scaffold.of(context).openDrawer()
+                    : null,
               ),
             ),
           ],
