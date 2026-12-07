@@ -11,6 +11,10 @@ class FoodHackNotFound implements Exception {
   const FoodHackNotFound();
 }
 
+class VerifiedReviewNotFound implements Exception {
+  const VerifiedReviewNotFound();
+}
+
 class FoodHackCommentNotFound implements Exception {
   const FoodHackCommentNotFound();
 }
@@ -182,6 +186,19 @@ class CommunityApi {
         .get(ApiConfig.url('/api/community/food-hacks/$id/'))
         .timeout(const Duration(seconds: 10));
     return FoodHackDetail.fromJson(_foodHackResponse(response));
+  }
+
+  Future<VerifiedReviewDetail> fetchVerifiedReviewDetail(int id) async {
+    final response = await _request
+        .get(ApiConfig.url('/api/community/reviews/$id/'))
+        .timeout(const Duration(seconds: 10));
+    if (response is! Map<String, dynamic>) {
+      throw const FormatException('Respons detail ulasan tidak valid.');
+    }
+    if (response['code'] == 'verified_review_not_found') {
+      throw const VerifiedReviewNotFound();
+    }
+    return VerifiedReviewDetail.fromJson(response);
   }
 
   Map<String, dynamic> _foodHackResponse(Object? response) {

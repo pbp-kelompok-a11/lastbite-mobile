@@ -110,3 +110,18 @@ class VerifiedReview extends CommunityPost {
   /// API dapat mengirim null jika ulasan tersimpan tanpa rating.
   final int? rating;
 }
+
+class VerifiedReviewDetail {
+  const VerifiedReviewDetail({required this.post, required this.merchantReply});
+
+  factory VerifiedReviewDetail.fromJson(Map<String, dynamic> json) {
+    final reply = json['merchant_reply'] as Map<String, dynamic>?;
+    return VerifiedReviewDetail(
+      post: VerifiedReview.fromJson(json),
+      merchantReply: reply?['content'] as String?,
+    );
+  }
+
+  final VerifiedReview post;
+  final String? merchantReply;
+}

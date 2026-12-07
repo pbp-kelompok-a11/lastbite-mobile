@@ -16,6 +16,7 @@ import '../widgets/community_post_card.dart';
 import '../widgets/community_styles.dart';
 import 'food_hack_detail_page.dart';
 import 'food_hack_form_page.dart';
+import 'review_detail_page.dart';
 
 /// Menampilkan Food Hack dan ulasan terverifikasi pada halaman Community.
 class CommunityPage extends StatefulWidget {
@@ -103,6 +104,14 @@ class _CommunityPageState extends State<CommunityPage> {
             if (mounted) unawaited(_loadPage(_requestedPage));
           },
         ),
+      ),
+    );
+  }
+
+  void _openReviewDetail(int reviewId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReviewDetailPage(reviewId: reviewId),
       ),
     );
   }
@@ -276,7 +285,10 @@ class _CommunityPageState extends State<CommunityPage> {
                 post,
                 onTap: () => _openFoodHackDetail(post.id),
               ),
-            VerifiedReview post => CommunityPostCard.review(post),
+            VerifiedReview post => CommunityPostCard.review(
+                post,
+                onTap: () => _openReviewDetail(post.id),
+              ),
           };
         },
       ),
