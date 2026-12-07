@@ -1,42 +1,287 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
-import '../../../widgets/module_section.dart';
+import '../models/impact_summary.dart';
+import '../services/eco_impact_service.dart';
+import '../widgets/eco_impact_theme.dart';
+import '../widgets/eco_level_card.dart';
+import '../widgets/eco_metric_grid.dart';
+import '../widgets/eco_period_filter.dart';
+import '../widgets/eco_state_views.dart';
+import '../widgets/eco_trend_chart.dart';
 
-class EcoImpactPage extends StatelessWidget {
+/// Halaman utama Dashboard Eco Impact (Impact Journal & Green Wallet).
+/// Menampilkan ringkasan metrik periode, grafik tren karbon, level gamifikasi,
+/// serta akses menuju riwayat dan pencatatan manual.
+class EcoImpactPage extends StatefulWidget {
   const EcoImpactPage({super.key});
 
   @override
+  State<EcoImpactPage> createState() => _EcoImpactPageState();
+}
+
+class _EcoImpactPageState extends State<EcoImpactPage> {
+  String _selectedPeriod = 'monthly'; // Default tampilkan 30 hari terakhir
+  ImpactSummary? _summary;
+  bool _isLoading = true;
+  String? _errorMessage;
+  bool _initialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Panggil fetch pertama kali saat context sudah siap membawa CookieRequest
+    if (!_initialized) {
+      _initialized = true;
+      _loadSummary();
+    }
+  }
+
+  /// Mengambil data ringkasan Eco Impact dari backend Django sesuai periode aktif.
+  Future<void> _loadSummary() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final request = context.read<CookieRequest>();
+      final service = EcoImpactService(request);
+      final summary = await service.fetchSummary(period: _selectedPeriod);
+      if (!mounted) return;
+      setState(() {
+        _summary = summary;
+        _isLoading = false;
+      });
+    } on EcoImpactException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Tidak dapat terhubung ke server. Periksa koneksi Anda.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  /// Mengganti periode ('weekly'/'monthly') lalu memuat ulang metrik secara asinkron.
+  void _onPeriodChanged(String period) {
+    if (period == _selectedPeriod) return;
+    setState(() => _selectedPeriod = period);
+    _loadSummary();
+  }
+
+  /// Menyalin teks ringkasan pencapaian pengguna ke clipboard untuk dibagikan.
+  Future<void> _shareAchievement() async {
+    final summary = _summary;
+    if (summary == null) return;
+
+    final String shareText =
+        'Aku sudah menyelamatkan ${summary.totalBagsCount} bag makanan '
+        '(${EcoImpactTheme.formatDecimalId(summary.totalFoodKg)} kg), '
+        'mencegah ${EcoImpactTheme.formatDecimalId(summary.totalCarbonKg)} kg CO2, '
+        'dan berhemat ${EcoImpactTheme.formatRupiah(summary.totalMoneySaved)} '
+        'di LastBite! Levelku sekarang: ${summary.level.name}.';
+
+    await Clipboard.setData(ClipboardData(text: shareText));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Ringkasan pencapaian disalin ke clipboard!'),
+      ),
+    );
+  }
+
+  String _subtitleText(ImpactSummary? summary) {
+    final String range =
+        _selectedPeriod == 'weekly' ? '7 hari terakhir' : '30 hari terakhir';
+    final int bags = summary?.totalBagsCount ?? 0;
+    return '$range · $bags bag terselamatkan';
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Eco Impact')),
+      backgroundColor: EcoImpactTheme.pageBackground,
+      appBar: AppBar(
+        backgroundColor: EcoImpactTheme.pageBackground,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: EcoImpactTheme.softGreen,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Text(
+            'Eco Impact',
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: EcoImpactTheme.primaryGreen,
+            ),
+          ),
+        ),
+        actions: [
+          if (_summary != null)
+            IconButton(
+              onPressed: _shareAchievement,
+              tooltip: 'Bagikan pencapaian',
+              icon: const Icon(
+                Icons.share_outlined,
+                color: EcoImpactTheme.primaryGreen,
+              ),
+            ),
+        ],
+      ),
       drawer: const AppDrawer(currentId: 'eco_impact'),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text('Lihat dampak penyelamatan makanan dan penghematanmu.',
-                style: textTheme.titleLarge),
-            const SizedBox(height: 12),
-            const Text(
-              'Halaman awal modul. Data dan fitur interaktif masih dalam pengembangan.',
-            ),
-            const SizedBox(height: 12),
-            const ModuleSection(
-              title: 'Impact Journal',
-              description:
-                  'Catatan makanan terselamatkan dan pengurangan emisi akan ditampilkan setelah jurnal terhubung ke server.',
-              icon: Icons.eco_outlined,
-            ),
-            const Divider(),
-            const ModuleSection(
-              title: 'Green Wallet',
-              description:
-                  'Ringkasan penghematan dari pesananmu akan ditampilkan di sini.',
-              icon: Icons.savings_outlined,
-            ),
-          ],
+        child: RefreshIndicator(
+          color: EcoImpactTheme.primaryGreen,
+          onRefresh: _loadSummary,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            children: [
+              const Text('Eco Impact', style: EcoImpactTheme.displayTitle),
+              const SizedBox(height: 4),
+              Text(
+                _subtitleText(_summary),
+                style: EcoImpactTheme.bodyMuted,
+              ),
+              const SizedBox(height: 16),
+              EcoPeriodFilter(
+                selectedPeriod: _selectedPeriod,
+                onPeriodChanged: _onPeriodChanged,
+              ),
+              const SizedBox(height: 16),
+              if (_isLoading)
+                const EcoLoadingView()
+              else if (_errorMessage != null)
+                EcoErrorView(
+                  message: _errorMessage!,
+                  onRetry: _loadSummary,
+                )
+              else if (_summary != null) ...[
+                EcoMetricGrid(
+                  foodKg: _summary!.totalFoodKg,
+                  carbonKg: _summary!.totalCarbonKg,
+                  moneySaved: _summary!.totalMoneySaved,
+                  equivalentKm: _summary!.equivalentKm,
+                ),
+                const SizedBox(height: 14),
+                EcoTrendChart(trends: _summary!.monthlyTrend),
+                const SizedBox(height: 14),
+                EcoLevelCard(level: _summary!.level),
+                const SizedBox(height: 14),
+                _HistoryNavCard(
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Halaman Riwayat Dampak segera dibuka.'),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton(
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Form Tambah Catatan segera dibuka.'),
+                        ),
+                      );
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: EcoImpactTheme.primaryGreen,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Tambah catatan manual',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu tombol navigasi menuju halaman daftar Riwayat Dampak.
+class _HistoryNavCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _HistoryNavCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: EcoImpactTheme.cardBackground,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: EcoImpactTheme.cardDecoration(),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: EcoImpactTheme.softGreen,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_outlined,
+                  color: EcoImpactTheme.primaryGreen,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Riwayat dampak',
+                      style: EcoImpactTheme.sectionTitle.copyWith(fontSize: 15),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Lihat catatan pada periode ini',
+                      style: EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: EcoImpactTheme.textMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );
