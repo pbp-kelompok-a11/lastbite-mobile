@@ -190,6 +190,8 @@ class _ReservationConfirmationState extends State<_ReservationConfirmation> {
                             ? const _MissingBagImage()
                             : Image.network(imageUrl,
                                 fit: BoxFit.cover,
+                                webHtmlElementStrategy:
+                                    WebHtmlElementStrategy.fallback,
                                 errorBuilder: (_, __, ___) =>
                                     const _MissingBagImage()),
                       ),
