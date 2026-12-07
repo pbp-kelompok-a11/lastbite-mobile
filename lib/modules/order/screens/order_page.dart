@@ -102,30 +102,32 @@ class _OrderListState extends State<_OrderList> {
 
   Future<void> _showPickupCode(Order order) async {
     setState(() => _busy = true);
+    final String code;
     try {
-      final code = await _api.pickupCode(order);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Kode pickup'),
-          content: SelectableText(
-            code,
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Tutup'),
-            ),
-          ],
-        ),
-      );
+      code = await _api.pickupCode(order);
     } catch (error) {
       if (mounted) _notice(orderError(error));
+      return;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kode pickup'),
+        content: SelectableText(
+          code,
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _perform(Order order, OrderAction action) async {
