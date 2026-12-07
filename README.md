@@ -54,7 +54,7 @@ Aplikasi mobile Flutter terhubung dengan situs web backend Django pada PWS melal
 Base URL: https://fathir-atha-lastbite-pbp-kelompok-a11.pws.cs.ui.ac.id
 
 ## 6. Tautan Desain Figma
-https://www.figma.com/design/zDAuPEQmxaq2GS0vTwFvXr/LastBite?node-id=0-1&t=iZNwDjawzaXseNsp-1
+https://www.figma.com/design/04UhvXiCAE6hriMhXMqpQ1/LastBite-Flutter?node-id=0-1&t=My08NJVPuwsQ7UiV-1
 
 ## 7. Tautan APK
 (Akan ditambahkan setelah rilis Checkpoint 1)
