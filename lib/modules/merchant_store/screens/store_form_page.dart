@@ -5,15 +5,24 @@ import 'package:provider/provider.dart';
 import '../models/merchant_store.dart';
 import '../models/store_form_data.dart';
 import '../services/merchant_store_api.dart';
+import '../services/photo_picker.dart';
 import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_styles.dart';
+import '../widgets/store_photo.dart';
 
 /// Form Buat toko (jika [store] null) atau Edit toko.
 /// Saat berhasil, halaman ditutup dengan [StoreSaveResult].
 class StoreFormPage extends StatefulWidget {
-  const StoreFormPage({super.key, this.store});
+  const StoreFormPage({
+    super.key,
+    this.store,
+    this.pickPhoto = pickStorePhoto,
+  });
 
   final MerchantStore? store;
+
+  /// Pemilih foto dari galeri. Test mengganti ini dengan foto palsu.
+  final PhotoPicker pickPhoto;
 
   @override
   State<StoreFormPage> createState() => _StoreFormPageState();
@@ -32,6 +41,9 @@ class _StoreFormPageState extends State<StoreFormPage> {
 
   bool _saving = false;
   String? _error;
+
+  /// Foto baru yang belum dikirim. null berarti foto tidak diubah.
+  PickedPhoto? _photo;
 
   /// Pesan error per kolom dari server, contoh {'phone': '...'}.
   Map<String, String> _fieldErrors = const {};
@@ -86,6 +98,28 @@ class _StoreFormPageState extends State<StoreFormPage> {
     });
   }
 
+  Future<void> _choosePhoto() async {
+    PickedPhoto? picked;
+    String? error;
+    try {
+      picked = await widget.pickPhoto();
+    } catch (_) {
+      error = 'Foto gagal dibuka. Coba pilih foto lain.';
+    }
+    if (!mounted) return;
+    if (picked == null && error == null) return; // Pengguna membatalkan.
+    if (picked != null && picked.isTooLarge) {
+      picked = null;
+      error = 'Foto terlalu besar. Pilih foto lain (maksimal sekitar 1,8 MB).';
+    }
+    final chosen = picked;
+    final message = error;
+    setState(() {
+      if (chosen != null) _photo = chosen;
+      _fieldErrors = message == null ? const {} : {'photo': message};
+    });
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     setState(() {
@@ -110,6 +144,7 @@ class _StoreFormPageState extends State<StoreFormPage> {
       businessEmail: _email.text.trim(),
       openingTime: formatStoreTime(_opening),
       closingTime: formatStoreTime(_closing),
+      photo: _photo?.toDataUrl(),
     );
 
     setState(() {
@@ -171,6 +206,18 @@ class _StoreFormPageState extends State<StoreFormPage> {
                     style: MerchantStyles.body.copyWith(
                       color: MerchantStyles.muted,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  _PhotoField(
+                    photo: _photo,
+                    currentUrl: widget.store?.photoUrl,
+                    error: _fieldErrors['photo'],
+                    onChoose: _saving ? null : _choosePhoto,
+                    onUndo: _saving || _photo == null
+                        ? null
+                        : () => setState(() {
+                              _photo = null;
+                            }),
                   ),
                   const SizedBox(height: 16),
                   _field(
@@ -314,6 +361,112 @@ class _StoreFormPageState extends State<StoreFormPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Pratinjau foto toko dan tombol "Pilih foto" / "Ganti foto".
+class _PhotoField extends StatelessWidget {
+  const _PhotoField({
+    required this.photo,
+    required this.currentUrl,
+    required this.error,
+    required this.onChoose,
+    required this.onUndo,
+  });
+
+  /// Foto baru yang dipilih (belum dikirim).
+  final PickedPhoto? photo;
+
+  /// Foto yang sekarang tersimpan di server.
+  final String? currentUrl;
+  final String? error;
+  final VoidCallback? onChoose;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = photo;
+    final url = currentUrl;
+    final hasPhoto = picked != null || (url != null && url.isNotEmpty);
+    final message = error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Foto toko (opsional)',
+          style: MerchantStyles.body.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        picked == null
+            ? StorePhoto(
+                url: url,
+                width: double.infinity,
+                height: 160,
+                radius: 17,
+              )
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(17),
+                child: Image.memory(
+                  picked.bytes,
+                  width: double.infinity,
+                  height: 160,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    height: 160,
+                    color: MerchantStyles.pill,
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.broken_image_outlined,
+                      color: MerchantStyles.ink,
+                    ),
+                  ),
+                ),
+              ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            OutlinedButton.icon(
+              onPressed: onChoose,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: MerchantStyles.ink,
+                side: const BorderSide(color: MerchantStyles.line),
+              ),
+              icon: const Icon(Icons.photo_library_outlined, size: 18),
+              label: Text(hasPhoto ? 'Ganti foto' : 'Pilih foto'),
+            ),
+            if (picked != null)
+              TextButton(
+                onPressed: onUndo,
+                style: TextButton.styleFrom(
+                  foregroundColor: MerchantStyles.ink,
+                ),
+                child: const Text('Batalkan foto baru'),
+              ),
+          ],
+        ),
+        Text(
+          picked == null
+              ? 'JPG, PNG, atau WEBP. Foto dikecilkan otomatis sebelum dikirim.'
+              : 'Foto baru akan tersimpan setelah kamu menekan tombol simpan.',
+          style: MerchantStyles.body.copyWith(
+            color: MerchantStyles.muted,
+            fontSize: 12,
+          ),
+        ),
+        if (message != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            message,
+            style: MerchantStyles.body.copyWith(
+              color: MerchantStyles.closed,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

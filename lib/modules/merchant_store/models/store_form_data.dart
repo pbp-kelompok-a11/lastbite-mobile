@@ -1,5 +1,7 @@
 import 'merchant_store.dart';
 
+/// Isian form Buat/Edit toko yang dikirim ke
+/// POST /api/merchant-stores/my/ dan POST /api/merchant-stores/my/edit/.
 class StoreFormData {
   const StoreFormData({
     required this.name,
@@ -9,6 +11,7 @@ class StoreFormData {
     required this.businessEmail,
     required this.openingTime,
     required this.closingTime,
+    this.photo,
   });
 
   final String name;
@@ -21,15 +24,23 @@ class StoreFormData {
   final String openingTime;
   final String closingTime;
 
-  Map<String, String> toJson() => {
-        'name': name,
-        'description': description,
-        'address': address,
-        'phone': phone,
-        'business_email': businessEmail,
-        'opening_time': openingTime,
-        'closing_time': closingTime,
-      };
+  /// Foto baru sebagai data URL base64 ("data:image/jpeg;base64,...").
+  /// null berarti foto tidak diubah.
+  final String? photo;
+
+  Map<String, String> toJson() {
+    final newPhoto = photo;
+    return {
+      'name': name,
+      'description': description,
+      'address': address,
+      'phone': phone,
+      'business_email': businessEmail,
+      'opening_time': openingTime,
+      'closing_time': closingTime,
+      if (newPhoto != null) 'photo': newPhoto,
+    };
+  }
 }
 
 /// Hasil simpan toko: data toko terbaru, pesan sukses,

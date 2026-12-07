@@ -268,7 +268,7 @@ class _ManageStorePageState extends State<ManageStorePage> {
       MerchantActionTile(
         icon: Icons.edit_outlined,
         title: 'Edit profil toko',
-        subtitle: 'Nama, alamat, jam buka, dan kontak',
+        subtitle: 'Nama, alamat, jam buka, kontak, dan foto',
         onTap: _busy ? null : () => _openForm(store),
       ),
       MerchantActionTile(
