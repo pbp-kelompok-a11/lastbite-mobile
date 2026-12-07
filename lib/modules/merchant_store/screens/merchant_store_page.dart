@@ -6,17 +6,29 @@ import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
 import '../models/merchant_store.dart';
+import '../services/device_location.dart';
 import '../services/merchant_store_api.dart';
+import '../widgets/location_sheet.dart';
 import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/store_card.dart';
+import '../widgets/store_map.dart';
 import 'store_detail_page.dart';
 import 'wishlist_page.dart';
 
-/// Halaman utama modul: direktori toko (tab Daftar).
+/// Tampilan direktori: daftar kartu atau peta.
+enum _DirectoryView { list, map }
+
+/// Pilihan radius sama dengan website (RADIUS_CHOICES = [1, 3, 5]).
+const _radiusChoices = [1, 3, 5];
+
+/// Halaman utama modul: direktori toko (tab Daftar dan Peta).
 class MerchantStorePage extends StatefulWidget {
-  const MerchantStorePage({super.key});
+  const MerchantStorePage({super.key, this.findLocation = findDeviceLocation});
+
+  /// Pencari lokasi GPS. Test mengganti ini dengan lokasi palsu.
+  final LocationFinder findLocation;
 
   @override
   State<MerchantStorePage> createState() => _MerchantStorePageState();
@@ -27,7 +39,12 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
   late final MerchantStoreApi _api;
   late Future<List<MerchantStore>> _stores;
   Timer? _searchDebounce;
-  final SearchLocation _location = SearchLocation.kampusUi;
+
+  SearchLocation _location = SearchLocation.kampusUi;
+  int? _radiusKm;
+  bool _openOnly = false;
+  _DirectoryView _view = _DirectoryView.list;
+  int? _selectedStoreId;
 
   @override
   void initState() {
@@ -48,6 +65,8 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
     return _api.fetchStores(
       query: _searchController.text,
       location: _location,
+      radiusKm: _radiusKm,
+      openOnly: _openOnly,
     );
   }
 
@@ -68,6 +87,29 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
     } catch (_) {
       // Kegagalan ditampilkan oleh FutureBuilder dari Future yang sama.
     }
+  }
+
+  void _setRadius(int? radiusKm) {
+    if (radiusKm == _radiusKm) return;
+    _radiusKm = radiusKm;
+    _reload();
+  }
+
+  void _toggleOpenOnly() {
+    _openOnly = !_openOnly;
+    _reload();
+  }
+
+  Future<void> _changeLocation() async {
+    final location = await showLocationSheet(
+      context,
+      api: _api,
+      current: _location,
+      findLocation: widget.findLocation,
+    );
+    if (location == null || !mounted) return;
+    _location = location;
+    await _reload();
   }
 
   void _openDetail(MerchantStore store) {
@@ -124,14 +166,25 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
                         sliver: SliverMainAxisGroup(
                           slivers: [
                             SliverToBoxAdapter(
-                              child: _DirectoryIntro(isGuest: isGuest),
+                              child: _DirectoryIntro(
+                                isGuest: isGuest,
+                                view: _view,
+                                onViewChanged: (view) => setState(() {
+                                  _view = view;
+                                }),
+                              ),
                             ),
                             SliverToBoxAdapter(
                               child: _DirectoryControls(
                                 searchController: _searchController,
                                 location: _location,
+                                radiusKm: _radiusKm,
+                                openOnly: _openOnly,
                                 onSearchChanged: _scheduleSearch,
                                 onSearchSubmitted: (_) => _reload(),
+                                onChangeLocation: _changeLocation,
+                                onRadiusChanged: _setRadius,
+                                onOpenOnlyToggled: _toggleOpenOnly,
                               ),
                             ),
                             ..._buildResults(snapshot, loading),
@@ -175,15 +228,13 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
     }
 
     final stores = snapshot.data ?? const <MerchantStore>[];
+    if (_view == _DirectoryView.map) {
+      return [SliverToBoxAdapter(child: _buildMap(stores))];
+    }
     if (stores.isEmpty) {
-      final searching = _searchController.text.trim().isNotEmpty;
       return [
         SliverToBoxAdapter(
-          child: MerchantStatusBox.message(
-            searching
-                ? 'Tidak ada toko yang cocok dengan pencarianmu.'
-                : 'Belum ada toko yang terdaftar.',
-          ),
+          child: MerchantStatusBox.message(_emptyMessage()),
         ),
       ];
     }
@@ -197,6 +248,87 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
         },
       ),
     ];
+  }
+
+  String _emptyMessage() {
+    if (_searchController.text.trim().isNotEmpty) {
+      return 'Tidak ada toko yang cocok dengan pencarianmu.';
+    }
+    final radius = _radiusKm;
+    if (radius != null) {
+      return 'Tidak ada toko dalam radius $radius km. Coba perbesar radius.';
+    }
+    if (_openOnly) return 'Belum ada toko yang sedang buka.';
+    return 'Belum ada toko yang terdaftar.';
+  }
+
+  /// Toko yang kartunya tampil di bawah peta. Bawaannya toko terdekat.
+  MerchantStore? _selectedStore(List<MerchantStore> mapped) {
+    for (final store in mapped) {
+      if (store.id == _selectedStoreId) return store;
+    }
+    return mapped.isEmpty ? null : mapped.first;
+  }
+
+  Widget _buildMap(List<MerchantStore> stores) {
+    final mapped = stores.where((store) => store.hasCoordinates).toList();
+    final hidden = stores.length - mapped.length;
+    final selected = _selectedStore(mapped);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: MerchantStyles.cardRadius,
+          child: SizedBox(
+            height: 340,
+            child: StoreMap(
+              // Kunci baru membuat peta kembali ke titik dan zoom awal
+              // setiap kali lokasi atau radius berubah.
+              key: ValueKey(
+                '${_location.latitude},${_location.longitude},$_radiusKm',
+              ),
+              stores: mapped,
+              center: _location,
+              radiusKm: _radiusKm,
+              selectedStoreId: selected?.id,
+              onSelectStore: (store) => setState(() {
+                _selectedStoreId = store.id;
+              }),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (selected == null)
+          MerchantStatusBox.message(
+            stores.isEmpty
+                ? _emptyMessage()
+                : 'Toko di hasil pencarian belum punya titik di peta.',
+          )
+        else ...[
+          Text(
+            'Ketuk penanda untuk melihat toko lain.',
+            style: MerchantStyles.body.copyWith(
+              color: MerchantStyles.muted,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 8),
+          StoreCard(
+            store: selected,
+            onTap: () => _openDetail(selected),
+          ),
+        ],
+        if (hidden > 0 && selected != null)
+          Text(
+            '$hidden toko belum punya titik di peta. Lihat di tab Daftar.',
+            style: MerchantStyles.body.copyWith(
+              color: MerchantStyles.muted,
+              fontSize: 12,
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -224,9 +356,15 @@ class _WishlistLink extends StatelessWidget {
 }
 
 class _DirectoryIntro extends StatelessWidget {
-  const _DirectoryIntro({required this.isGuest});
+  const _DirectoryIntro({
+    required this.isGuest,
+    required this.view,
+    required this.onViewChanged,
+  });
 
   final bool isGuest;
+  final _DirectoryView view;
+  final ValueChanged<_DirectoryView> onViewChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -247,11 +385,22 @@ class _DirectoryIntro extends StatelessWidget {
             style: MerchantStyles.body.copyWith(color: MerchantStyles.muted),
           ),
           const SizedBox(height: 12),
-          const Wrap(
+          Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              MerchantPill(label: 'Daftar', selected: true),
+              MerchantPill(
+                label: 'Daftar',
+                icon: Icons.view_list_outlined,
+                selected: view == _DirectoryView.list,
+                onTap: () => onViewChanged(_DirectoryView.list),
+              ),
+              MerchantPill(
+                label: 'Peta',
+                icon: Icons.map_outlined,
+                selected: view == _DirectoryView.map,
+                onTap: () => onViewChanged(_DirectoryView.map),
+              ),
             ],
           ),
         ],
@@ -264,14 +413,24 @@ class _DirectoryControls extends StatelessWidget {
   const _DirectoryControls({
     required this.searchController,
     required this.location,
+    required this.radiusKm,
+    required this.openOnly,
     required this.onSearchChanged,
     required this.onSearchSubmitted,
+    required this.onChangeLocation,
+    required this.onRadiusChanged,
+    required this.onOpenOnlyToggled,
   });
 
   final TextEditingController searchController;
   final SearchLocation location;
+  final int? radiusKm;
+  final bool openOnly;
   final ValueChanged<String> onSearchChanged;
   final ValueChanged<String> onSearchSubmitted;
+  final VoidCallback onChangeLocation;
+  final ValueChanged<int?> onRadiusChanged;
+  final VoidCallback onOpenOnlyToggled;
 
   @override
   Widget build(BuildContext context) {
@@ -303,28 +462,68 @@ class _DirectoryControls extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: MerchantStyles.pill,
+          Material(
+            color: MerchantStyles.pill,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              onTap: onChangeLocation,
               borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.location_on_outlined,
-                  size: 16,
-                  color: MerchantStyles.ink,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Lokasi pencarian · ${location.label}',
-                    style: MerchantStyles.body.copyWith(fontSize: 12),
-                  ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 16,
+                      color: MerchantStyles.ink,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Lokasi pencarian · ${location.label}',
+                        style: MerchantStyles.body.copyWith(fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Ubah',
+                      style: MerchantStyles.body.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              MerchantPill(
+                label: 'Semua jarak',
+                selected: radiusKm == null,
+                onTap: () => onRadiusChanged(null),
+              ),
+              for (final radius in _radiusChoices)
+                MerchantPill(
+                  label: '$radius km',
+                  selected: radiusKm == radius,
+                  onTap: () => onRadiusChanged(radius),
+                ),
+              MerchantPill(
+                label: 'Buka sekarang',
+                icon: Icons.schedule,
+                selected: openOnly,
+                onTap: onOpenOnlyToggled,
+              ),
+            ],
           ),
         ],
       ),

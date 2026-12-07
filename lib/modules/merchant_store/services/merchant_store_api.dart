@@ -34,6 +34,11 @@ class SearchLocation {
   final double latitude;
   final double longitude;
   final String label;
+
+  /// Titik yang sama (label boleh berbeda).
+  bool isSameAs(SearchLocation other) {
+    return latitude == other.latitude && longitude == other.longitude;
+  }
 }
 
 /// Mengambil data modul Merchant Store melalui [CookieRequest]
@@ -50,7 +55,7 @@ class MerchantStoreApi {
   Future<List<MerchantStore>> fetchStores({
     String query = '',
     SearchLocation? location,
-    double? radiusKm,
+    int? radiusKm,
     bool openOnly = false,
   }) async {
     final response = await _request
@@ -117,6 +122,26 @@ class MerchantStoreApi {
     throw _failure(response, 'Wishlist gagal dimuat.');
   }
 
+  /// GET /api/merchant-stores/geocode/?q=alamat
+  /// Django meneruskan alamat ke Nominatim (OpenStreetMap)
+  /// dan mengembalikan {lat, lng, display_name}.
+  Future<SearchLocation> geocode(String address) async {
+    final query = address.trim();
+    final response = await _request
+        .get(_url('${_basePath}geocode/', {'q': query}))
+        .timeout(_timeout);
+
+    if (response is Map && response['lat'] is num && response['lng'] is num) {
+      final name = response['display_name'];
+      return SearchLocation(
+        latitude: (response['lat'] as num).toDouble(),
+        longitude: (response['lng'] as num).toDouble(),
+        label: shortPlaceName(name is String ? name : '', fallback: query),
+      );
+    }
+    throw _failure(response, 'Alamat gagal dicari. Coba lagi.');
+  }
+
   Map<String, String> _locationQuery(SearchLocation? location) {
     if (location == null) return const {};
     return {
@@ -140,4 +165,17 @@ class MerchantStoreApi {
     }
     return MerchantStoreApiException(fallback);
   }
+}
+
+/// Nama tempat dari Nominatim sangat panjang, misalnya
+/// "Jalan Margonda Raya, Pondok Cina, Beji, Depok, Jawa Barat, 16424, Indonesia".
+/// Ambil tiga bagian pertama saja: "Jalan Margonda Raya, Pondok Cina, Beji".
+String shortPlaceName(String displayName, {required String fallback}) {
+  final parts = displayName
+      .split(',')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .take(3)
+      .toList();
+  return parts.isEmpty ? fallback : parts.join(', ');
 }
