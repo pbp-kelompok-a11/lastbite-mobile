@@ -40,6 +40,7 @@ class StorePhoto extends StatelessWidget {
               height: height,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => placeholder,
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
             ),
     );
   }
