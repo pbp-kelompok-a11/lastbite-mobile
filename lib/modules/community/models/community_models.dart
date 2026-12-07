@@ -112,18 +112,24 @@ class VerifiedReview extends CommunityPost {
 }
 
 class VerifiedReviewDetail {
-  const VerifiedReviewDetail({required this.post, required this.merchantReply});
+  const VerifiedReviewDetail({
+    required this.post,
+    required this.merchantReply,
+    this.canReply = false,
+  });
 
   factory VerifiedReviewDetail.fromJson(Map<String, dynamic> json) {
     final reply = json['merchant_reply'] as Map<String, dynamic>?;
     return VerifiedReviewDetail(
       post: VerifiedReview.fromJson(json),
       merchantReply: reply?['content'] as String?,
+      canReply: json['can_reply'] as bool? ?? false,
     );
   }
 
   final VerifiedReview post;
   final String? merchantReply;
+  final bool canReply;
 }
 
 class ReviewableOrder {

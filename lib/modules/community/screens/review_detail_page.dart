@@ -6,8 +6,10 @@ import '../../../widgets/app_drawer.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_app_bar.dart';
+import '../widgets/community_bottom_action.dart';
 import '../widgets/community_post_card.dart';
 import '../widgets/community_styles.dart';
+import '../widgets/merchant_review_reply_sheet.dart';
 
 class ReviewDetailPage extends StatefulWidget {
   const ReviewDetailPage({super.key, required this.reviewId});
@@ -27,6 +29,26 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
     super.initState();
     _api = CommunityApi(context.read<CookieRequest>());
     _detail = _api.fetchVerifiedReviewDetail(widget.reviewId);
+  }
+
+  Future<void> _openReply(VerifiedReviewDetail detail) async {
+    final updated = await showModalBottomSheet<VerifiedReviewDetail>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      useSafeArea: true,
+      backgroundColor: CommunityStyles.cream,
+      builder: (_) => MerchantReviewReplySheet(
+        detail: detail,
+        onSubmit: (content) =>
+            _api.saveMerchantReviewReply(widget.reviewId, content),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _detail = Future.value(updated);
+    });
   }
 
   @override
@@ -49,7 +71,18 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
               );
             }
             if (snapshot.data case final detail?) {
-              return _ReviewContent(detail: detail);
+              return Column(
+                children: [
+                  Expanded(child: _ReviewContent(detail: detail)),
+                  if (detail.canReply)
+                    CommunityBottomAction(
+                      label: detail.merchantReply == null
+                          ? 'Balas ulasan'
+                          : 'Edit balasan',
+                      onPressed: () => _openReply(detail),
+                    ),
+                ],
+              );
             }
 
             final missing = snapshot.error is VerifiedReviewNotFound;

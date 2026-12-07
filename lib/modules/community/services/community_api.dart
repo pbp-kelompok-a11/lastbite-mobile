@@ -15,6 +15,12 @@ class VerifiedReviewNotFound implements Exception {
   const VerifiedReviewNotFound();
 }
 
+class ReviewReplyFailure implements Exception {
+  const ReviewReplyFailure(this.message);
+
+  final String message;
+}
+
 class ReviewCreationFailure implements Exception {
   const ReviewCreationFailure(
       {this.order, this.rating, this.content, this.message});
@@ -202,13 +208,34 @@ class CommunityApi {
     final response = await _request
         .get(ApiConfig.url('/api/community/reviews/$id/'))
         .timeout(const Duration(seconds: 10));
+    return VerifiedReviewDetail.fromJson(_reviewResponse(response));
+  }
+
+  Future<VerifiedReviewDetail> saveMerchantReviewReply(
+      int id, String content) async {
+    final response = _reviewResponse(await _request
+        .postJson(ApiConfig.url('/api/community/reviews/$id/reply/'),
+            jsonEncode({'content': content}))
+        .timeout(const Duration(seconds: 15)));
+    if (response['id'] == id &&
+        response['merchant_reply'] is Map<String, dynamic>) {
+      return VerifiedReviewDetail.fromJson(response);
+    }
+    throw ReviewReplyFailure(
+      _firstError(response['content']) ??
+          _firstError(response['detail']) ??
+          'Balasan gagal disimpan.',
+    );
+  }
+
+  Map<String, dynamic> _reviewResponse(Object? response) {
     if (response is! Map<String, dynamic>) {
-      throw const FormatException('Respons detail ulasan tidak valid.');
+      throw const FormatException('Respons ulasan tidak valid.');
     }
     if (response['code'] == 'verified_review_not_found') {
       throw const VerifiedReviewNotFound();
     }
-    return VerifiedReviewDetail.fromJson(response);
+    return response;
   }
 
   Future<List<ReviewableOrder>> fetchReviewableOrders() async {

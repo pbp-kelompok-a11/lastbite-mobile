@@ -188,7 +188,7 @@ void main() {
       if (url.path != '/api/community/reviews/2/') return _page([_review]);
       if (++detailRequests == 1) throw Exception('Offline');
       if (detailRequests == 2) {
-        return {..._review, 'merchant_reply': null, 'can_reply': true};
+        return {..._review, 'merchant_reply': null, 'can_reply': false};
       }
       return {'code': 'verified_review_not_found'};
     })
@@ -212,6 +212,87 @@ void main() {
     expect(find.text('Ulasan terverifikasi tidak ditemukan.'), findsOneWidget);
     expect(find.text('✓ Verified Review'), findsNothing);
     expect(detailRequests, 3);
+  });
+
+  testWidgets('Merchant membalas ulasan dan mengedit balasan yang sama',
+      (tester) async {
+    final second = Completer<void>();
+    final sent = <String>[];
+    final request = _FeedRequest(
+      (url) async => url.path == '/api/community/reviews/2/'
+          ? {..._review, 'can_reply': true, 'merchant_reply': null}
+          : _page([_review]),
+      publish: (url, data) async {
+        expect(url.path, '/api/community/reviews/2/reply/');
+        sent.add(data['content'] as String);
+        if (sent.length == 1) {
+          return {
+            'content': ['Balasan ditolak server.']
+          };
+        }
+        if (sent.length == 2) await second.future;
+        return {
+          ..._review,
+          'can_reply': true,
+          'merchant_reply': {'content': sent.last},
+        };
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'merchant'};
+    await _showFeed(tester, request, width: 320);
+    await tester.pumpAndSettle();
+    final review = find.text('Paket makan siang');
+    await tester.ensureVisible(review);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Balas ulasan'));
+    await tester.pumpAndSettle();
+    final send = find.text('Kirim balasan');
+    final input = find.byType(TextField);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Balasan wajib diisi.'), findsOneWidget);
+    await tester.enterText(input, 'x' * 2001);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Balasan maksimal 2.000 karakter.'), findsOneWidget);
+    expect(sent, isEmpty);
+
+    await tester.enterText(input, '  Terima kasih!  ');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Balasan ditolak server.'), findsOneWidget);
+    expect(
+        tester.widget<TextField>(input).controller?.text, '  Terima kasih!  ');
+    await tester.tap(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Menyimpan…'), findsOneWidget);
+    expect(sent, ['Terima kasih!', 'Terima kasih!']);
+    second.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Terima kasih!'), findsOneWidget);
+    expect(find.text('Balasan Merchant'), findsOneWidget);
+
+    final edit = find.text('Edit balasan');
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller?.text, 'Terima kasih!');
+    await tester.enterText(input, 'Belum disimpan.');
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(2));
+    expect(find.text('Terima kasih!'), findsOneWidget);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await tester.enterText(input, 'Sampai jumpa lagi!');
+    await tester.tap(find.text('Simpan balasan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sampai jumpa lagi!'), findsOneWidget);
+    expect(find.text('Balasan Merchant'), findsOneWidget);
+    expect(find.text('Terima kasih!'), findsNothing);
   });
 
   testWidgets('Customer memilih pesanan dan menerbitkan ulasan sekali',
