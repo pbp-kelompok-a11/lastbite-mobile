@@ -10,11 +10,12 @@ import '../widgets/bag_card.dart';
 import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
+import '../widgets/rating_stars.dart';
 import '../widgets/store_photo.dart';
 import 'wishlist_page.dart';
 
 /// Detail toko: foto, alamat, jam buka, kontak, dan Surprise Bag tersedia.
-/// Customer bisa menyimpan toko ke Wishlist.
+/// Customer bisa menyimpan toko ke Wishlist dan memberi rating 1-5.
 class StoreDetailPage extends StatefulWidget {
   const StoreDetailPage({super.key, required this.storeId, this.location});
 
@@ -36,6 +37,11 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
   bool? _wishlisted;
   bool _savingWishlist = false;
 
+  /// Rating terbaru setelah customer mengetuk bintang.
+  /// null berarti mengikuti data dari server.
+  StoreRatingResult? _ratingResult;
+  bool _savingRating = false;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +58,7 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
     setState(() {
       _store = result;
       _wishlisted = null;
+      _ratingResult = null;
     });
     try {
       await result;
@@ -81,6 +88,33 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
     if (!mounted) return;
     setState(() {
       _savingWishlist = false;
+    });
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _rate(MerchantStore store, int value) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _savingRating = true;
+    });
+    String message;
+    try {
+      final result = await _api.rateStore(store.id, value);
+      if (!mounted) return;
+      setState(() {
+        _ratingResult = result;
+      });
+      message = result.message;
+    } catch (error) {
+      message = error is MerchantStoreApiException
+          ? error.message
+          : 'Rating gagal disimpan. Coba lagi.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _savingRating = false;
     });
     messenger
       ..hideCurrentSnackBar()
@@ -151,7 +185,16 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
     return 'Detail toko gagal dimuat. Periksa koneksi lalu coba lagi.';
   }
 
-  List<Widget> _buildDetail(MerchantStore store, {required bool isGuest}) {
+  List<Widget> _buildDetail(MerchantStore fetched, {required bool isGuest}) {
+    // Pakai rating terbaru jika customer baru saja memberi rating.
+    final ratingResult = _ratingResult;
+    final store = ratingResult == null
+        ? fetched
+        : fetched.copyWith(
+            rating: ratingResult.rating,
+            ratingCount: ratingResult.ratingCount,
+            userRating: ratingResult.userRating,
+          );
     final distance = store.distanceKm;
     final hoursRange = '${MerchantFormat.time(store.openingTime)}'
         '–${MerchantFormat.time(store.closingTime)}';
@@ -238,6 +281,18 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
         title: 'Kontak toko',
         subtitle: contact.isEmpty ? '-' : contact,
       ),
+      if (store.canRate)
+        _RatingCard(
+          userRating: store.userRating,
+          onSelected: _savingRating ? null : (value) => _rate(store, value),
+        )
+      else if (isGuest)
+        _InfoTile(
+          icon: Icons.star_outline,
+          title: 'Beri rating',
+          subtitle: 'Masuk sebagai customer untuk memberi rating',
+          onTap: () => AuthService.openLogin(context),
+        ),
       const SizedBox(height: 8),
       Text(
         'Surprise Bag tersedia',
@@ -251,6 +306,48 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
       else
         for (final bag in store.bags) BagCard(bag: bag),
     ];
+  }
+}
+
+/// Kartu "Beri rating" untuk customer.
+class _RatingCard extends StatelessWidget {
+  const _RatingCard({required this.userRating, required this.onSelected});
+
+  /// 0 berarti customer belum memberi rating.
+  final int userRating;
+  final ValueChanged<int>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      decoration: MerchantStyles.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Beri rating',
+            style: MerchantStyles.body.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            userRating == 0
+                ? 'Ketuk bintang sesuai pengalamanmu di toko ini.'
+                : 'Rating kamu: $userRating bintang. Ketuk bintang lain untuk mengubah.',
+            style: MerchantStyles.body.copyWith(
+              color: MerchantStyles.muted,
+              fontSize: 12,
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: RatingStars(value: userRating, onSelected: onSelected),
+          ),
+        ],
+      ),
+    );
   }
 }
 

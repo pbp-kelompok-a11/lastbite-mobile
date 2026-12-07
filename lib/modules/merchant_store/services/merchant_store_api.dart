@@ -29,6 +29,21 @@ class MerchantStoreFormException extends MerchantStoreApiException {
   final Map<String, String> fieldErrors;
 }
 
+/// Hasil POST rating: rating milik customer dan rata-rata toko terbaru.
+class StoreRatingResult {
+  const StoreRatingResult({
+    required this.userRating,
+    required this.rating,
+    required this.ratingCount,
+    required this.message,
+  });
+
+  final int userRating;
+  final double? rating;
+  final int ratingCount;
+  final String message;
+}
+
 /// Titik lokasi pencarian toko.
 class SearchLocation {
   const SearchLocation({
@@ -122,7 +137,33 @@ class MerchantStoreApi {
     }
     throw _failure(response, 'Wishlist gagal diperbarui.');
   }
+  /// POST /api/merchant-stores/{id}/rate/ {"rating": 1-5} (khusus customer).
+  /// Mengembalikan rating customer dan rata-rata toko yang baru.
+  Future<StoreRatingResult> rateStore(int storeId, int rating) async {
+    final response = await _request
+        .postJson(
+          ApiConfig.url('$_basePath$storeId/rate/'),
+          jsonEncode({'rating': rating}),
+        )
+        .timeout(_timeout);
 
+    if (response is Map && response['user_rating'] is int) {
+      return StoreRatingResult(
+        userRating: response['user_rating'] as int,
+        rating: (response['rating'] as num?)?.toDouble(),
+        ratingCount: response['rating_count'] as int? ?? 0,
+        message: response['message'] as String? ?? '',
+      );
+    }
+    // Kesalahan validasi DRF: {"rating": ["Rating harus antara 1 ..."]}
+    if (response is Map) {
+      final errors = response['rating'];
+      if (errors is List && errors.isNotEmpty) {
+        throw MerchantStoreApiException('${errors.first}');
+      }
+    }
+    throw _failure(response, 'Rating gagal disimpan.');
+  }
   /// GET /api/merchant-stores/wishlist/?lat=&lng= (khusus customer).
   Future<StoreWishlist> fetchWishlist({SearchLocation? location}) async {
     final response = await _request
