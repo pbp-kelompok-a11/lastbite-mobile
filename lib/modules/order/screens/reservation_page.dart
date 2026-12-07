@@ -3,10 +3,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/app_theme.dart';
+import '../../../core/api_config.dart';
 import '../models/order.dart';
 import '../services/order_api.dart';
 import '../widgets/order_card.dart';
+import '../widgets/order_design.dart';
 
 class ReservationPage extends StatefulWidget {
   const ReservationPage({super.key, required this.api});
@@ -42,10 +43,10 @@ class _ReservationPageState extends State<ReservationPage> {
   Future<void> _select(ReservableBag bag) async {
     if (_selecting) return;
     _selecting = true;
-    final order = await showDialog<Order>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _ReservationDialog(api: widget.api, bag: bag),
+    final order = await Navigator.push<Order>(
+      context,
+      MaterialPageRoute(
+          builder: (_) => _ReservationConfirmation(api: widget.api, bag: bag)),
     );
     if (!mounted) return;
     _selecting = false;
@@ -54,17 +55,8 @@ class _ReservationPageState extends State<ReservationPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Reservasi Surprise Bag'),
-        actions: [
-          IconButton(
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Perbarui paket',
-          ),
-        ],
-      ),
+    return OrderScaffold(
+      title: 'Reservasi Surprise Bag',
       body: SafeArea(
         child: FutureBuilder(
           future: _bags,
@@ -87,7 +79,7 @@ class _ReservationPageState extends State<ReservationPage> {
               onRefresh: _refresh,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(24),
                 children: [
                   if (bags.isEmpty)
                     const Text('Belum ada Surprise Bag yang tersedia.'),
@@ -117,17 +109,18 @@ class _ReservationPageState extends State<ReservationPage> {
   }
 }
 
-class _ReservationDialog extends StatefulWidget {
-  const _ReservationDialog({required this.api, required this.bag});
+class _ReservationConfirmation extends StatefulWidget {
+  const _ReservationConfirmation({required this.api, required this.bag});
 
   final OrderApi api;
   final ReservableBag bag;
 
   @override
-  State<_ReservationDialog> createState() => _ReservationDialogState();
+  State<_ReservationConfirmation> createState() =>
+      _ReservationConfirmationState();
 }
 
-class _ReservationDialogState extends State<_ReservationDialog> {
+class _ReservationConfirmationState extends State<_ReservationConfirmation> {
   final _form = GlobalKey<FormState>();
   final _quantity = TextEditingController(text: '1');
   final _keys = <int, String>{};
@@ -169,70 +162,125 @@ class _ReservationDialogState extends State<_ReservationDialog> {
   @override
   Widget build(BuildContext context) {
     final count = int.tryParse(_quantity.text);
+    final bag = widget.bag;
+    final imageUrl = Uri.tryParse(bag.imageUrl)?.hasScheme == true
+        ? bag.imageUrl
+        : ApiConfig.url(bag.imageUrl);
     return PopScope(
       canPop: !_submitting,
-      child: AlertDialog(
-        scrollable: true,
-        title: Text(widget.bag.name),
-        content: Form(
+      child: OrderScaffold(
+        title: 'Konfirmasi pesanan',
+        busy: _submitting,
+        body: Form(
           key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
             children: [
-              Text(
-                'Pickup hari ini · ${pickupHours(widget.bag.pickupStart, widget.bag.pickupEnd)}',
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _quantity,
-                readOnly: _submitting || _uncertain,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: AppTheme.input(
-                  label: 'Jumlah paket',
-                  hint: '1–$_max',
-                ),
-                validator: (value) {
-                  final quantity = int.tryParse(value ?? '');
-                  if (quantity == null || quantity < 1 || quantity > _max) {
-                    return 'Masukkan jumlah antara 1 dan $_max.';
-                  }
-                  return null;
-                },
-                onChanged: (_) => setState(() => _error = null),
-              ),
-              if (count != null && count >= 1 && count <= _max)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text('Total ${orderPrice(widget.bag.price * count)}'),
-                ),
-              if (_error case final message?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    message,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+              const Text('Satu paket,\nsatu langkah baik.', style: orderTitle),
+              const SizedBox(height: 16),
+              OrderPanel(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox.square(
+                        dimension: 72,
+                        child: bag.imageUrl.isEmpty
+                            ? const _MissingBagImage()
+                            : Image.network(imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const _MissingBagImage()),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                        child: Text(
+                      bag.merchantName.isEmpty
+                          ? 'Surprise Bag'
+                          : bag.merchantName,
+                      style: orderStrong,
+                    )),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 16),
+              OrderPanel(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Ringkasan paket', style: orderStrong),
+                    const SizedBox(height: 12),
+                    Text(bag.name, style: orderBody),
+                    const SizedBox(height: 12),
+                    const Text('Jumlah paket', style: orderSmall),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _quantity,
+                      style: orderBody,
+                      readOnly: _submitting || _uncertain,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: orderInput('1–$_max'),
+                      validator: (value) {
+                        final quantity = int.tryParse(value ?? '');
+                        if (quantity == null ||
+                            quantity < 1 ||
+                            quantity > _max) {
+                          return 'Masukkan jumlah antara 1 dan $_max.';
+                        }
+                        return null;
+                      },
+                      onChanged: (_) => setState(() => _error = null),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              OrderValueRow(
+                  'Jadwal pickup', pickupHours(bag.pickupStart, bag.pickupEnd)),
+              const Divider(height: 32, color: orderLine),
+              if (count != null && count >= 1 && count <= _max) ...[
+                OrderValueRow('Total pesanan', orderPrice(bag.price * count)),
+                const SizedBox(height: 16),
+              ],
+              const OrderPanel(
+                color: orderPill,
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Text('Pastikan kamu bisa datang pada jam pickup.',
+                    style: orderSmall),
+              ),
+              if (_error case final message?) ...[
+                const SizedBox(height: 12),
+                Text(message,
+                    style: orderBody.copyWith(
+                        color: Theme.of(context).colorScheme.error)),
+              ],
+              const SizedBox(height: 16),
+              OrderButton(_submitting ? 'Mengirim…' : 'Konfirmasi reservasi',
+                  onPressed: _submitting ? null : _submit),
+              const SizedBox(height: 16),
+              Text(
+                  'Setelah reservasi, pantau status dan kode pengambilan di halaman Pesanan.',
+                  style: orderSmall.copyWith(color: orderMuted)),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: _submitting ? null : () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-          FilledButton(
-            onPressed: _submitting ? null : _submit,
-            child: Text(_submitting ? 'Mengirim…' : 'Reservasi'),
-          ),
-        ],
       ),
     );
   }
+}
+
+class _MissingBagImage extends StatelessWidget {
+  const _MissingBagImage();
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+        color: orderPill,
+        child: Icon(Icons.shopping_bag_outlined, color: orderGreen),
+      );
 }
 
 String _reservationKey() {

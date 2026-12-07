@@ -72,7 +72,17 @@ Future<void> _open(WidgetTester tester, CookieRequest request) async {
 }
 
 Future<void> _tap(WidgetTester tester, String label) async {
-  await tester.tap(find.text(label).last);
+  final target = find.text(label).last;
+  if (find.text(label).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      find.text(label),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+  } else {
+    await tester.ensureVisible(target);
+  }
+  await tester.tap(target);
   await tester.pumpAndSettle();
 }
 
@@ -85,21 +95,20 @@ void main() {
     await _tap(tester, 'Paket roti');
     await tester.enterText(find.byType(TextFormField), '2');
     await tester.pumpAndSettle();
-    await _tap(tester, 'Reservasi');
+    await _tap(tester, 'Konfirmasi reservasi');
 
     expect(request.lastPayload?['quantity'], 2);
     expect(request.lastPayload?['surprise_bag'], 'bag-1');
     expect(request.lastPayload?['reservation_key'], hasLength(36));
-    expect(find.text('Pending'), findsOneWidget);
-    await _tap(tester, 'Kode pickup');
+    expect(find.text('Menunggu diproses'), findsOneWidget);
+    await _tap(tester, 'Paket roti');
     expect(find.text('A1B2C3D4'), findsOneWidget);
-    await _tap(tester, 'Tutup');
 
     await _tap(tester, 'Batalkan pesanan');
     await tester.tap(find.widgetWithText(FilledButton, 'Batalkan pesanan'));
     await tester.pumpAndSettle();
     expect(find.text('Dibatalkan'), findsOneWidget);
-    expect(find.text('Kode pickup'), findsNothing);
+    expect(find.text('Lihat kode pickup'), findsNothing);
   });
 
   testWidgets('Merchant menyiapkan pesanan dan memverifikasi kode pickup',
@@ -108,12 +117,13 @@ void main() {
     await _open(tester, request);
     expect(find.text('Reservasi Surprise Bag'), findsNothing);
     expect(find.text('Kode pickup'), findsNothing);
+    await _tap(tester, 'Kelola pesanan');
     await _tap(tester, 'Tandai siap diambil');
-    expect(find.text('Ready to Pickup'), findsOneWidget);
+    expect(find.text('Siap diambil'), findsWidgets);
     await _tap(tester, 'Verifikasi pickup');
     await tester.enterText(find.byType(TextFormField), 'a1b2c3d4');
-    await _tap(tester, 'Verifikasi');
+    await _tap(tester, 'Verifikasi & selesaikan');
     expect(request.lastPayload?['pickup_code'], 'A1B2C3D4');
-    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('Selesai'), findsOneWidget);
   });
 }

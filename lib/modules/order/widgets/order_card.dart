@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/order.dart';
+import 'order_design.dart';
 
 String orderPrice(num amount) {
   final parts = amount.toStringAsFixed(2).split('.');
@@ -12,106 +13,92 @@ String orderPrice(num amount) {
 }
 
 String pickupHours(String start, String end) =>
-    '${start.split(':').take(2).join(':')}–${end.split(':').take(2).join(':')}';
+    '${start.split(':').take(2).join('.')}–${end.split(':').take(2).join('.')}';
+
+String orderStatusLabel(OrderStatus status) => switch (status) {
+      OrderStatus.pending => 'Menunggu diproses',
+      OrderStatus.ready => 'Siap diambil',
+      OrderStatus.completed => 'Selesai',
+      OrderStatus.cancelled => 'Dibatalkan',
+    };
 
 class OrderCard extends StatelessWidget {
   const OrderCard({
     super.key,
     required this.order,
-    required this.isMerchant,
-    required this.enabled,
-    required this.onAction,
-    required this.onPickupCode,
+    this.isMerchant = false,
+    this.onTap,
   });
 
   final Order order;
   final bool isMerchant;
-  final bool enabled;
-  final ValueChanged<OrderAction> onAction;
-  final VoidCallback onPickupCode;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final status = order.status;
-    final (background, foreground) = switch (status) {
-      OrderStatus.pending => (
-          colors.tertiaryContainer,
-          colors.onTertiaryContainer,
-        ),
-      OrderStatus.ready => (colors.primaryContainer, colors.onPrimaryContainer),
-      OrderStatus.completed => (
-          colors.secondaryContainer,
-          colors.onSecondaryContainer,
-        ),
-      OrderStatus.cancelled => (
-          colors.surfaceContainerHighest,
-          colors.onSurfaceVariant,
-        ),
-    };
-    final pickupDate =
-        MaterialLocalizations.of(context).formatCompactDate(order.pickupDate);
-    return Card.outlined(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(order.foodName, style: theme.textTheme.titleMedium),
-            if (isMerchant && order.customerName.isNotEmpty)
-              Text('Customer: ${order.customerName}'),
-            const SizedBox(height: 8),
-            Chip(
-              label: Text(status.label, style: TextStyle(color: foreground)),
-              backgroundColor: background,
-              side: BorderSide.none,
-            ),
-            Text('${order.quantity} paket · ${orderPrice(order.totalPrice)}'),
-            Text(
-              'Pickup $pickupDate · ${pickupHours(order.pickupStart, order.pickupEnd)}',
-            ),
-            if (status.isActive) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
+    final date = DateUtils.isSameDay(order.pickupDate, DateTime.now())
+        ? 'Hari ini'
+        : MaterialLocalizations.of(context).formatCompactDate(order.pickupDate);
+    final account = isMerchant ? order.customerName : order.merchantName;
+    final reference = order.id.split('-').first.toUpperCase();
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: OrderPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!isMerchant)
-                    OutlinedButton.icon(
-                      onPressed: enabled ? onPickupCode : null,
-                      icon: const Icon(Icons.pin_outlined),
-                      label: const Text('Kode pickup'),
-                    ),
-                  if (!isMerchant && status == OrderStatus.pending)
-                    TextButton(
-                      onPressed:
-                          enabled ? () => onAction(OrderAction.cancel) : null,
-                      child: Text(OrderAction.cancel.label),
-                    ),
-                  if (isMerchant)
-                    FilledButton(
-                      onPressed: enabled
-                          ? () => onAction(
-                                status == OrderStatus.pending
-                                    ? OrderAction.ready
-                                    : OrderAction.complete,
-                              )
-                          : null,
-                      child: Text(
-                        (status == OrderStatus.pending
-                                ? OrderAction.ready
-                                : OrderAction.complete)
-                            .label,
-                      ),
-                    ),
+                  Expanded(
+                      child: Text(orderStatusLabel(order.status),
+                          style: orderSmall)),
+                  const SizedBox(width: 8),
+                  Text('#$reference',
+                      style: orderSmall.copyWith(color: orderMuted)),
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(order.foodName, style: orderStrong),
+              const SizedBox(height: 8),
+              Text(
+                  [
+                    if (account.isNotEmpty) account,
+                    '${order.quantity} paket',
+                  ].join(' · '),
+                  style: orderBody),
+              const SizedBox(height: 8),
+              Text('$date, ${pickupHours(order.pickupStart, order.pickupEnd)}',
+                  style: orderSmall),
+              const SizedBox(height: 12),
+              OrderValueRow('Total', orderPrice(order.totalPrice),
+                  labelStyle: orderSmall),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class OrderValueRow extends StatelessWidget {
+  const OrderValueRow(this.label, this.value,
+      {super.key, this.labelStyle = orderBody});
+
+  final String label;
+  final String value;
+  final TextStyle labelStyle;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(child: Text(label, style: labelStyle)),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Text(value, textAlign: TextAlign.end, style: orderStrong)),
+        ],
+      );
 }
