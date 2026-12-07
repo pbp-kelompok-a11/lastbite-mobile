@@ -12,7 +12,7 @@ class CommunityPostCard extends StatelessWidget {
         createdAt = post.createdAt,
         merchantName = null,
         rating = null,
-        appreciationCount = post.upvoteCount,
+        likeCount = post.upvoteCount,
         hasUpvoted = post.hasUpvoted,
         commentCount = post.commentCount;
 
@@ -23,7 +23,7 @@ class CommunityPostCard extends StatelessWidget {
         createdAt = post.createdAt,
         merchantName = post.merchantName,
         rating = post.rating,
-        appreciationCount = null,
+        likeCount = null,
         hasUpvoted = false,
         commentCount = null,
         onTap = null;
@@ -34,7 +34,7 @@ class CommunityPostCard extends StatelessWidget {
   final DateTime createdAt;
   final String? merchantName;
   final int? rating;
-  final int? appreciationCount;
+  final int? likeCount;
   final bool hasUpvoted;
   final int? commentCount;
   final VoidCallback? onTap;
@@ -47,7 +47,7 @@ class CommunityPostCard extends StatelessWidget {
       createdAt.toLocal(),
     );
     final score = rating;
-    final count = appreciationCount;
+    final count = likeCount;
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Material(
@@ -127,18 +127,18 @@ class CommunityPostCard extends StatelessWidget {
                       children: [
                         if (hasUpvoted) ...[
                           const Icon(
-                            Icons.arrow_upward,
+                            Icons.favorite,
                             size: 13,
                             color: CommunityStyles.ink,
-                            semanticLabel: 'Sudah diapresiasi',
+                            semanticLabel: 'Sudah disukai',
                           ),
                           const SizedBox(width: 4),
                         ],
                         Flexible(
                           child: Text(
                             commentCount == null
-                                ? '$count apresiasi'
-                                : '$count apresiasi · $commentCount komentar',
+                                ? '$count suka'
+                                : '$count suka · $commentCount komentar',
                             style: CommunityStyles.body.copyWith(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,

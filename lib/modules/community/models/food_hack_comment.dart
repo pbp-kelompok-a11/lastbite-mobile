@@ -8,6 +8,8 @@ class FoodHackComment {
     required this.parentId,
     required this.parentAuthor,
     required this.canEdit,
+    this.likeCount = 0,
+    this.hasLiked = false,
   });
 
   factory FoodHackComment.fromJson(Map<String, dynamic> json) {
@@ -19,6 +21,8 @@ class FoodHackComment {
       parentId: json['parent_id'] as int?,
       parentAuthor: json['parent_author'] as String?,
       canEdit: json['can_edit'] as bool,
+      likeCount: json['like_count'] as int? ?? 0,
+      hasLiked: json['has_liked'] as bool? ?? false,
     );
   }
 
@@ -29,6 +33,8 @@ class FoodHackComment {
   final int? parentId;
   final String? parentAuthor;
   final bool canEdit;
+  final int likeCount;
+  final bool hasLiked;
 }
 
 class FoodHackCommentList {

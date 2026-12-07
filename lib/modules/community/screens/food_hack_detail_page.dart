@@ -77,10 +77,10 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
       widget.onChanged?.call();
       await _retry();
     } on FoodHackMutationFailure catch (error) {
-      if (mounted) _showMessage(error.message ?? 'Apresiasi gagal diperbarui.');
+      if (mounted) _showMessage(error.message ?? 'Suka gagal diperbarui.');
     } catch (_) {
       if (mounted) {
-        _showMessage('Apresiasi belum bisa dikonfirmasi.');
+        _showMessage('Suka belum bisa dikonfirmasi.');
       }
     } finally {
       if (mounted) setState(() => _isTogglingUpvote = false);
@@ -325,8 +325,10 @@ class _FoodHackContent extends StatelessWidget {
                       toggled: hasUpvoted,
                       child: FilledButton.icon(
                         onPressed: onUpvote,
-                        icon: const Icon(Icons.arrow_upward, size: 14),
-                        label: Text('$upvoteCount apresiasi'),
+                        icon: Icon(
+                            hasUpvoted ? Icons.favorite : Icons.favorite_border,
+                            size: 14),
+                        label: Text('$upvoteCount suka'),
                         style: FilledButton.styleFrom(
                           backgroundColor: hasUpvoted
                               ? CommunityStyles.ink
@@ -340,10 +342,10 @@ class _FoodHackContent extends StatelessWidget {
                     )
                   else
                     _DetailCount(
-                      text: '$upvoteCount apresiasi',
+                      text: '$upvoteCount suka',
                       background: CommunityStyles.ink,
                       foreground: Colors.white,
-                      icon: Icons.arrow_upward,
+                      icon: Icons.favorite_border,
                     ),
                   TextButton(
                     onPressed: onShowComments,

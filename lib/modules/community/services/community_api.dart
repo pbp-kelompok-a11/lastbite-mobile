@@ -96,18 +96,31 @@ class CommunityApi {
     );
   }
 
+  Future<({int likeCount, bool hasLiked})> toggleFoodHackCommentLike(
+    int id,
+    int commentId,
+  ) async {
+    final response = await _postComment(
+      '/api/community/food-hacks/$id/comments/$commentId/like/',
+      {},
+    );
+    final count = response['like_count'];
+    final hasLiked = response['has_liked'];
+    if (response['comment_id'] == commentId &&
+        count is int &&
+        count >= 0 &&
+        hasLiked is bool) {
+      return (likeCount: count, hasLiked: hasLiked);
+    }
+    throw _mutationFailure(response);
+  }
+
   Future<int> _mutateComment(
     String path,
     Map<String, Object> fields, {
     int? expectedId,
   }) async {
-    final response = await _postFoodHack(
-      path,
-      fields,
-    );
-    if (response['code'] == 'food_hack_comment_not_found') {
-      throw const FoodHackCommentNotFound();
-    }
+    final response = await _postComment(path, fields);
     final commentId = response['id'];
     final count = response['comment_count'];
     if (commentId is int &&
@@ -118,6 +131,17 @@ class CommunityApi {
       return count;
     }
     throw _mutationFailure(response);
+  }
+
+  Future<Map<String, dynamic>> _postComment(
+    String path,
+    Map<String, Object> fields,
+  ) async {
+    final response = await _postFoodHack(path, fields);
+    if (response['code'] == 'food_hack_comment_not_found') {
+      throw const FoodHackCommentNotFound();
+    }
+    return response;
   }
 
   Future<int> _mutateFoodHack(String path, Map<String, String> fields) async {

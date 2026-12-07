@@ -30,6 +30,9 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   final _draft = TextEditingController();
   final _actionDraft = TextEditingController();
   final _composerKey = GlobalKey();
+  final _likesInProgress = <int>{};
+  final _confirmedLikes =
+      <int, ({int count, bool hasLiked, Object revision})>{};
   late final CommunityApi _api;
   late Future<FoodHackCommentList> _comments;
   bool _isSaving = false;
@@ -56,8 +59,13 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   }
 
   Future<FoodHackCommentList> _fetch() async {
+    final previousLikes = Map.of(_confirmedLikes);
     final result = await _api.fetchFoodHackComments(widget.postId);
-    if (mounted) widget.onCountChanged(result.comments.length);
+    if (mounted) {
+      // Pertahankan hasil like yang diterima setelah permintaan daftar dimulai.
+      _confirmedLikes.removeWhere((id, like) => previousLikes[id] == like);
+      widget.onCountChanged(result.comments.length);
+    }
     return result;
   }
 
@@ -241,6 +249,38 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     await _reload();
   }
 
+  Future<void> _toggleLike(int commentId) async {
+    if (_likesInProgress.contains(commentId)) return;
+    setState(() => _likesInProgress.add(commentId));
+    try {
+      final like =
+          await _api.toggleFoodHackCommentLike(widget.postId, commentId);
+      if (!mounted) return;
+      setState(() {
+        _confirmedLikes[commentId] = (
+          count: like.likeCount,
+          hasLiked: like.hasLiked,
+          revision: Object(),
+        );
+      });
+    } on FoodHackCommentNotFound {
+      if (!mounted) return;
+      _showMessage('Komentar tidak ditemukan.');
+      widget.onChanged?.call();
+      await _reload();
+    } on FoodHackNotFound {
+      if (mounted) _showMessage('Food Hack tidak ditemukan.');
+    } on FoodHackMutationFailure catch (error) {
+      if (mounted) _showMessage(error.message ?? 'Suka gagal diperbarui.');
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Suka belum bisa dikonfirmasi.');
+      await _reload();
+    } finally {
+      if (mounted) setState(() => _likesInProgress.remove(commentId));
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -284,10 +324,11 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
               );
             }
 
+            final canInteract = data.canComment && !isGuest;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (data.canComment && !isGuest)
+                if (canInteract)
                   _composer()
                 else if (isGuest)
                   FilledButton.tonal(
@@ -307,9 +348,15 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
                   _CommentCard(
                     comment: entry.comment,
                     depth: entry.depth,
-                    canReply: data.canComment && !isGuest,
-                    canManage:
-                        entry.comment.canEdit && data.canComment && !isGuest,
+                    canInteract: canInteract,
+                    canManage: entry.comment.canEdit && canInteract,
+                    likeCount: _confirmedLikes[entry.comment.id]?.count ??
+                        entry.comment.likeCount,
+                    hasLiked: _confirmedLikes[entry.comment.id]?.hasLiked ??
+                        entry.comment.hasLiked,
+                    onLike: _likesInProgress.contains(entry.comment.id)
+                        ? null
+                        : () => _toggleLike(entry.comment.id),
                     onReply:
                         _isMutating ? null : () => _startReply(entry.comment),
                     onEdit:
@@ -399,8 +446,11 @@ class _CommentCard extends StatelessWidget {
   const _CommentCard({
     required this.comment,
     required this.depth,
-    required this.canReply,
+    required this.canInteract,
     required this.canManage,
+    required this.likeCount,
+    required this.hasLiked,
+    required this.onLike,
     required this.onReply,
     required this.onEdit,
     required this.onDelete,
@@ -408,8 +458,11 @@ class _CommentCard extends StatelessWidget {
 
   final FoodHackComment comment;
   final int depth;
-  final bool canReply;
+  final bool canInteract;
   final bool canManage;
+  final int likeCount;
+  final bool hasLiked;
+  final VoidCallback? onLike;
   final VoidCallback? onReply;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -443,12 +496,23 @@ class _CommentCard extends StatelessWidget {
             ),
           const SizedBox(height: 4),
           Text(comment.content, style: CommunityStyles.body),
-          if (canReply || canManage)
+          if (canInteract)
             Wrap(
               spacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (canReply)
-                  TextButton(onPressed: onReply, child: const Text('Balas')),
+                Semantics(
+                  toggled: hasLiked,
+                  child: FilledButton.tonalIcon(
+                    onPressed: onLike,
+                    icon: Icon(
+                      hasLiked ? Icons.favorite : Icons.favorite_border,
+                      size: 14,
+                    ),
+                    label: Text('$likeCount suka'),
+                  ),
+                ),
+                TextButton(onPressed: onReply, child: const Text('Balas')),
                 if (canManage) ...[
                   TextButton(onPressed: onEdit, child: const Text('Edit')),
                   TextButton(
@@ -460,6 +524,11 @@ class _CommentCard extends StatelessWidget {
                   ),
                 ],
               ],
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('$likeCount suka', style: CommunityStyles.body),
             ),
         ],
       ),

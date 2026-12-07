@@ -24,7 +24,7 @@ enum CommunityFeedType {
 enum CommunityFeedSort {
   newest('newest', 'Terbaru'),
   oldest('oldest', 'Terlama'),
-  likes('likes', 'Apresiasi terbanyak'),
+  likes('likes', 'Suka terbanyak'),
   ratingHighest('rating_highest', 'Rating tertinggi'),
   ratingLowest('rating_lowest', 'Rating terendah');
 

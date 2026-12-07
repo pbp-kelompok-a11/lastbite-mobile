@@ -45,6 +45,8 @@ Map<String, dynamic> _comment(
   int? parentId,
   String? parentAuthor,
   bool canEdit = false,
+  int likeCount = 0,
+  bool hasLiked = false,
 }) =>
     {
       'id': id,
@@ -54,6 +56,8 @@ Map<String, dynamic> _comment(
       'parent_id': parentId,
       'parent_author': parentAuthor,
       'can_edit': canEdit,
+      'like_count': likeCount,
+      'has_liked': hasLiked,
     };
 
 class _FeedRequest extends CookieRequest {
@@ -112,7 +116,7 @@ void main() {
     initialFeed.complete(_page([_review, _foodHack('Olah roti sisa')]));
     await tester.pumpAndSettle();
     expect(find.text('Olah roti sisa'), findsOneWidget);
-    expect(find.text('3 apresiasi'), findsOneWidget);
+    expect(find.text('3 suka'), findsOneWidget);
     expect(find.text('Paket makan siang'), findsOneWidget);
     final context = tester.element(find.text('Paket makan siang'));
     final reviewDate = MaterialLocalizations.of(context).formatShortMonthDay(
@@ -335,8 +339,8 @@ void main() {
     expect(find.text('Isi terbaru dari Django.'), findsOneWidget);
     expect(find.text('Edit Food Hack'), findsNothing);
     expect(find.text('Hapus Food Hack'), findsNothing);
-    expect(find.textContaining('7 apresiasi'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '7 apresiasi'), findsNothing);
+    expect(find.textContaining('7 suka'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '7 suka'), findsNothing);
     expect(find.text('2 komentar'), findsOneWidget);
     final requestCount = request.urls.length;
 
@@ -579,8 +583,7 @@ void main() {
     expect(find.text('Belum ada postingan Community.'), findsOneWidget);
   });
 
-  testWidgets(
-      'Apresiasi memakai hasil Django dan menyelaraskan detail dan feed',
+  testWidgets('Suka memakai hasil Django dan menyelaraskan detail dan feed',
       (tester) async {
     final firstUpvote = Completer<void>();
     var count = 3;
@@ -613,7 +616,7 @@ void main() {
           count = 8;
           hasUpvoted = true;
         } else if (attempts == 2) {
-          return {'detail': 'Apresiasi gagal diperbarui.'};
+          return {'detail': 'Suka gagal diperbarui.'};
         } else {
           count = 7;
           hasUpvoted = false;
@@ -629,7 +632,7 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
 
-    final initialButton = find.widgetWithText(FilledButton, '3 apresiasi');
+    final initialButton = find.widgetWithText(FilledButton, '3 suka');
     await tester.tap(initialButton);
     await tester.tap(initialButton);
     await tester.pumpAndSettle();
@@ -638,28 +641,28 @@ void main() {
 
     firstUpvote.complete();
     await tester.pumpAndSettle();
-    final votedButton = find.widgetWithText(FilledButton, '8 apresiasi');
+    final votedButton = find.widgetWithText(FilledButton, '8 suka');
     expect(votedButton, findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('8 apresiasi'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Sudah diapresiasi')), findsWidgets);
+    expect(find.text('8 suka'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Sudah disukai')), findsWidgets);
     await tester.tap(card);
     await tester.pumpAndSettle();
 
     await tester.tap(votedButton);
     await tester.pumpAndSettle();
-    expect(find.text('Apresiasi gagal diperbarui.'), findsOneWidget);
+    expect(find.text('Suka gagal diperbarui.'), findsOneWidget);
     expect(votedButton, findsOneWidget);
 
     await tester.tap(votedButton);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, '7 apresiasi'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '7 suka'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('7 apresiasi'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Sudah diapresiasi')), findsNothing);
+    expect(find.text('7 suka'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Sudah disukai')), findsNothing);
   });
 
   testWidgets('Guest bisa membaca komentar dan balasan dari web setelah retry',
@@ -678,7 +681,7 @@ void main() {
         if (++loads == 1) throw Exception('Offline');
         return {
           'results': [
-            _comment(1, 'Tipsnya berguna.'),
+            _comment(1, 'Tipsnya berguna.', likeCount: 4),
             _comment(2, 'Terima kasih!', parentId: 1, parentAuthor: 'Nadia'),
           ],
           'can_comment': false,
@@ -700,6 +703,8 @@ void main() {
     expect(find.text('Balas'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Hapus'), findsNothing);
+    expect(find.text('4 suka'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '4 suka'), findsNothing);
   });
 
   testWidgets('Komentar valid mengubah daftar dan hitungan setelah sukses',
@@ -778,7 +783,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('3 apresiasi · 1 komentar'), findsOneWidget);
+    expect(find.text('3 suka · 1 komentar'), findsOneWidget);
   });
 
   testWidgets('Edit komentar memuat isi lama dan mempertahankan draft utama',
@@ -911,7 +916,7 @@ void main() {
     expect(find.text('1 komentar'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('3 apresiasi · 1 komentar'), findsOneWidget);
+    expect(find.text('3 suka · 1 komentar'), findsOneWidget);
   });
 
   testWidgets('Balas komentar, pindah target yang hilang dan pertahankan draft',
@@ -991,7 +996,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('3 apresiasi · 2 komentar'), findsOneWidget);
+    expect(find.text('3 suka · 2 komentar'), findsOneWidget);
   });
 
   testWidgets('Balasan dari web tampil berurutan di bawah komentar induk',
@@ -1039,6 +1044,98 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Suka komentar memakai hasil server dan terkunci per komentar',
+      (tester) async {
+    final firstLike = Completer<void>();
+    final requests = <String>[];
+    var rootCount = 1;
+    var rootLiked = false;
+    var replyLiked = false;
+    final post = {..._foodHack('Simpan roti'), 'comment_count': 2};
+    final request = _FeedRequest(
+      (url) async => url.path == '/api/community/food-hacks/1/'
+          ? {...post, 'author_id': 1, 'can_edit': false, 'can_upvote': true}
+          : _page([post]),
+      comments: (_) async => {
+        'results': [
+          _comment(1, 'Induk', likeCount: rootCount, hasLiked: rootLiked),
+          _comment(2, 'Balasan',
+              parentId: 1,
+              parentAuthor: 'Nadia',
+              likeCount: replyLiked ? 6 : 5,
+              hasLiked: replyLiked),
+        ],
+        'can_comment': true,
+      },
+      publish: (url, fields) async {
+        expect(fields, isEmpty);
+        requests.add(url.path);
+        if (url.path.endsWith('/2/like/')) {
+          replyLiked = true;
+          return {'comment_id': 2, 'like_count': 6, 'has_liked': true};
+        }
+        expect(url.path, '/api/community/food-hacks/1/comments/1/like/');
+        if (requests.length == 1) {
+          await firstLike.future;
+          rootCount = 7;
+          rootLiked = true;
+        } else if (requests.length == 3) {
+          return {'detail': 'Gagal memperbarui suka komentar.'};
+        } else {
+          rootCount = 6;
+          rootLiked = false;
+        }
+        return {
+          'comment_id': 1,
+          'like_count': rootCount,
+          'has_liked': rootLiked
+        };
+      },
+    )..loggedIn = true;
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+
+    final root = find.widgetWithText(FilledButton, '1 suka');
+    final reply = find.widgetWithText(FilledButton, '5 suka');
+    await tester.ensureVisible(root);
+    await tester.tap(root);
+    await tester.tap(root);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(root).onPressed, isNull);
+    expect(requests, hasLength(1));
+    await tester.ensureVisible(reply);
+    await tester.tap(reply);
+    await tester.pumpAndSettle();
+    expect(requests.last, '/api/community/food-hacks/1/comments/2/like/');
+    expect(find.text('6 suka'), findsOneWidget);
+    expect(find.text('1 suka'), findsOneWidget);
+
+    firstLike.complete();
+    await tester.pumpAndSettle();
+    final likedRoot = find.widgetWithText(FilledButton, '7 suka');
+    await tester.ensureVisible(likedRoot);
+    await tester.tap(likedRoot);
+    await tester.pumpAndSettle();
+    expect(find.text('Gagal memperbarui suka komentar.'), findsOneWidget);
+    expect(likedRoot, findsOneWidget);
+    await tester.tap(likedRoot);
+    await tester.pumpAndSettle();
+    expect(likedRoot, findsNothing);
+    expect(find.text('6 suka'), findsNWidgets(2));
+    expect(find.text('3 suka'), findsOneWidget);
+    expect(find.text('2 komentar'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 suka · 2 komentar'), findsOneWidget);
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+    expect(find.text('6 suka'), findsNWidgets(2));
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+  });
+
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {
     final request = _FeedRequest((_) async => _page([]))..loggedIn = true;
     await _showFeed(tester, request);
@@ -1056,7 +1153,7 @@ void main() {
     expect(request.urls.last.queryParameters['mine'], isNull);
     await tester.tap(find.byType(DropdownButton<CommunityFeedSort>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apresiasi terbanyak').last);
+    await tester.tap(find.text('Suka terbanyak').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Disukai'));
     await tester.pumpAndSettle();
