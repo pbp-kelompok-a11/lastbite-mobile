@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../../../core/api_config.dart';
@@ -81,5 +82,82 @@ class EcoImpactService {
       );
     }
     throw const EcoImpactException('Format data riwayat dampak tidak valid.');
+  }
+  /// Mengirim catatan penyelamatan makanan manual baru ke endpoint DRF create.
+  Future<ImpactLog> createLog({
+    required String foodName,
+    required int quantity,
+    required double originalPrice,
+    required double discountedPrice,
+    String notes = '',
+  }) async {
+    final payload = ImpactLog.toFormPayload(
+      foodName: foodName,
+      quantity: quantity,
+      originalPrice: originalPrice,
+      discountedPrice: discountedPrice,
+      notes: notes,
+    );
+
+    final response = await request.postJson(
+      ApiConfig.url('/api/eco-impact/logs/create/'),
+      jsonEncode(payload),
+    );
+
+    if (response is Map<String, dynamic> && response.containsKey('id')) {
+      return ImpactLog.fromJson(response);
+    }
+    throw EcoImpactException(
+      _extractErrorMessage(response, 'Gagal menyimpan catatan dampak.'),
+    );
+  }
+
+  /// Memperbarui catatan manual yang sudah ada berdasarkan UUID log.
+  Future<ImpactLog> editLog({
+    required String id,
+    required String foodName,
+    required int quantity,
+    required double originalPrice,
+    required double discountedPrice,
+    String notes = '',
+  }) async {
+    final payload = ImpactLog.toFormPayload(
+      foodName: foodName,
+      quantity: quantity,
+      originalPrice: originalPrice,
+      discountedPrice: discountedPrice,
+      notes: notes,
+    );
+
+    final response = await request.postJson(
+      ApiConfig.url('/api/eco-impact/logs/$id/edit/'),
+      jsonEncode(payload),
+    );
+
+    if (response is Map<String, dynamic> && response.containsKey('id')) {
+      return ImpactLog.fromJson(response);
+    }
+    throw EcoImpactException(
+      _extractErrorMessage(response, 'Gagal memperbarui catatan dampak.'),
+    );
+  }
+
+  /// Menghapus catatan manual berdasarkan UUID log.
+  Future<void> deleteLog(String id) async {
+    final response = await request.postJson(
+      ApiConfig.url('/api/eco-impact/logs/$id/delete/'),
+      jsonEncode(<String, dynamic>{}),
+    );
+
+    if (response is Map<String, dynamic>) {
+      final detail = response['detail']?.toString() ?? '';
+      if (detail.toLowerCase().contains('berhasil dihapus')) {
+        return;
+      }
+      throw EcoImpactException(
+        _extractErrorMessage(response, 'Gagal menghapus catatan dampak.'),
+      );
+    }
+    throw const EcoImpactException('Gagal menghapus catatan dampak.');
   }
 }
