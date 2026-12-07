@@ -82,9 +82,13 @@ class _FeedRequest extends CookieRequest {
   }
 }
 
-Future<void> _showFeed(WidgetTester tester, _FeedRequest request) {
+Future<void> _showFeed(
+  WidgetTester tester,
+  _FeedRequest request, {
+  double width = 800,
+}) {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(800, 900);
+  tester.view.physicalSize = Size(width, 900);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
   return tester.pumpWidget(Provider<CookieRequest>.value(
@@ -693,6 +697,7 @@ void main() {
     expect(find.text('Membalas Nadia'), findsOneWidget);
     expect(find.text('Masuk untuk berkomentar'), findsOneWidget);
     expect(find.text('Kirim komentar'), findsNothing);
+    expect(find.text('Balas'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Hapus'), findsNothing);
   });
@@ -718,6 +723,7 @@ void main() {
       },
       publish: (url, fields) async {
         expect(url.path, '/api/community/food-hacks/1/comments/');
+        expect(fields, isNot(contains('parent_id')));
         submitted.add(fields['content'] as String);
         if (submitted.length == 1) {
           return {
@@ -906,6 +912,131 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('3 apresiasi · 1 komentar'), findsOneWidget);
+  });
+
+  testWidgets('Balas komentar, pindah target yang hilang dan pertahankan draft',
+      (tester) async {
+    final items = [
+      _comment(1, 'Komentar pertama.'),
+      _comment(2, 'Komentar kedua.'),
+    ];
+    final targets = <int>[];
+    final request = _FeedRequest(
+      (url) async {
+        final post = {
+          ..._foodHack('Simpan roti'),
+          'comment_count': items.length,
+        };
+        return url.path == '/api/community/food-hacks/1/'
+            ? {...post, 'author_id': 1, 'can_edit': false}
+            : _page([post]);
+      },
+      comments: (_) async => {'results': items, 'can_comment': true},
+      publish: (url, fields) async {
+        expect(url.path, '/api/community/food-hacks/1/comments/');
+        expect(fields['content'], 'Balasan saya.');
+        targets.add(fields['parent_id'] as int);
+        if (targets.length == 1) {
+          items.removeWhere((item) => item['id'] == 2);
+          return {'code': 'food_hack_comment_not_found'};
+        }
+        items.add(
+            _comment(3, 'Balasan saya.', parentId: 1, parentAuthor: 'Nadia'));
+        return {'id': 3, 'comment_count': items.length};
+      },
+    )..loggedIn = true;
+    await _showFeed(tester, request, width: 320);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+
+    final input = find.byType(TextField);
+    final reply = find.text('Balas');
+    final send = find.text('Kirim balasan');
+    await tester.enterText(input, 'Draft utama.');
+    tester.testTextInput.hide();
+    await tester.ensureVisible(reply.first);
+    await tester.tap(reply.first);
+    await tester.pumpAndSettle();
+    expect(find.text('Membalas kepada Nadia'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text, isEmpty);
+    await tester.tap(find.text('Batal balas'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller?.text, 'Draft utama.');
+    expect(targets, isEmpty);
+
+    await tester.ensureVisible(reply.last);
+    await tester.tap(reply.last);
+    await tester.pumpAndSettle();
+    await tester.enterText(input, '  Balasan saya.  ');
+    tester.testTextInput.hide();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sudah tidak tersedia'), findsOneWidget);
+    expect(find.text('Komentar kedua.'), findsNothing);
+    expect(
+        tester.widget<TextField>(input).controller?.text, '  Balasan saya.  ');
+
+    await tester.ensureVisible(reply);
+    await tester.tap(reply);
+    await tester.pumpAndSettle();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(targets, [2, 1]);
+    expect(find.text('Membalas Nadia'), findsOneWidget);
+    expect(find.text('Balasan saya.'), findsOneWidget);
+    expect(find.text('2 komentar'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text, 'Draft utama.');
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 apresiasi · 2 komentar'), findsOneWidget);
+  });
+
+  testWidgets('Balasan dari web tampil berurutan di bawah komentar induk',
+      (tester) async {
+    final post = {..._foodHack('Simpan roti'), 'comment_count': 5};
+    final request = _FeedRequest(
+      (url) async => url.path == '/api/community/food-hacks/1/'
+          ? {...post, 'author_id': 1, 'can_edit': false}
+          : _page([post]),
+      comments: (_) async => {
+        'results': [
+          _comment(1, 'Induk'),
+          _comment(2, 'Komentar lain'),
+          _comment(3, 'Balasan pertama', parentId: 1, parentAuthor: 'Nadia'),
+          _comment(4, 'Balasan bertingkat', parentId: 3, parentAuthor: 'Nadia'),
+          _comment(5, 'Balasan kedua', parentId: 1, parentAuthor: 'Nadia'),
+        ],
+        'can_comment': false,
+      },
+    );
+    await _showFeed(tester, request, width: 320);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+
+    const ordered = [
+      'Induk',
+      'Balasan pertama',
+      'Balasan bertingkat',
+      'Balasan kedua',
+      'Komentar lain',
+    ];
+    final positions = [
+      for (final label in ordered) tester.getTopLeft(find.text(label)),
+    ];
+    expect(
+        positions.map((offset) => offset.dy),
+        orderedEquals(
+          positions.map((offset) => offset.dy).toList()..sort(),
+        ));
+    expect(positions[0].dx, lessThan(positions[1].dx));
+    expect(positions[1].dx, lessThan(positions[2].dx));
+    expect(positions[1].dx, positions[3].dx);
+    expect(positions[0].dx, positions[4].dx);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {

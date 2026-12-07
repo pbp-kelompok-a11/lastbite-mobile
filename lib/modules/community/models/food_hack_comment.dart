@@ -1,4 +1,4 @@
-/// Komentar yang sudah disimpan Django, termasuk relasi balasan dari web.
+/// Komentar yang sudah disimpan Django beserta relasi ke komentar induknya.
 class FoodHackComment {
   const FoodHackComment({
     required this.id,
@@ -46,4 +46,42 @@ class FoodHackCommentList {
 
   final List<FoodHackComment> comments;
   final bool canComment;
+
+  /// Tampilkan balasan setelah induknya sambil menjaga urutan antarsaudara.
+  Iterable<({FoodHackComment comment, int depth})> get threadedComments sync* {
+    final ids = comments.map((comment) => comment.id).toSet();
+    final roots = <FoodHackComment>[];
+    final replies = <int, List<FoodHackComment>>{};
+    for (final comment in comments) {
+      final parentId = comment.parentId;
+      if (parentId == null || !ids.contains(parentId)) {
+        roots.add(comment);
+      } else {
+        (replies[parentId] ??= []).add(comment);
+      }
+    }
+
+    final pending = [
+      for (final root in roots.reversed) (comment: root, depth: 0),
+    ];
+    final displayed = <int>{};
+    while (pending.isNotEmpty) {
+      final entry = pending.removeLast();
+      displayed.add(entry.comment.id);
+      yield entry;
+      final children = replies[entry.comment.id];
+      if (children != null) {
+        pending.addAll(
+          children.reversed.map(
+            (child) => (comment: child, depth: entry.depth + 1),
+          ),
+        );
+      }
+    }
+
+    // Data lama dengan relasi melingkar tetap bisa dibaca.
+    for (final comment in comments) {
+      if (!displayed.contains(comment.id)) yield (comment: comment, depth: 0);
+    }
+  }
 }

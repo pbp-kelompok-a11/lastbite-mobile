@@ -28,7 +28,7 @@ class FoodHackCommentsSection extends StatefulWidget {
 
 class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   final _draft = TextEditingController();
-  final _editDraft = TextEditingController();
+  final _actionDraft = TextEditingController();
   final _composerKey = GlobalKey();
   late final CommunityApi _api;
   late Future<FoodHackCommentList> _comments;
@@ -36,6 +36,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   bool _isDeleting = false;
   bool _isReloading = false;
   int? _editingId;
+  FoodHackComment? _replyTarget;
   String? _error;
 
   bool get _isMutating => _isSaving || _isDeleting;
@@ -50,7 +51,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   @override
   void dispose() {
     _draft.dispose();
-    _editDraft.dispose();
+    _actionDraft.dispose();
     super.dispose();
   }
 
@@ -78,11 +79,27 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
 
   void _startEditing(FoodHackComment comment) {
     if (_isMutating) return;
-    _editDraft.text = comment.content;
+    _actionDraft.text = comment.content;
     setState(() {
       _editingId = comment.id;
+      _replyTarget = null;
       _error = null;
     });
+    _scrollToComposer();
+  }
+
+  void _startReply(FoodHackComment comment) {
+    if (_isMutating || _replyTarget?.id == comment.id) return;
+    if (_replyTarget == null) _actionDraft.clear();
+    setState(() {
+      _replyTarget = comment;
+      _editingId = null;
+      _error = null;
+    });
+    _scrollToComposer();
+  }
+
+  void _scrollToComposer() {
     final composerContext = _composerKey.currentContext;
     if (composerContext != null) {
       Scrollable.ensureVisible(
@@ -92,10 +109,11 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     }
   }
 
-  void _cancelEditing() {
-    _editDraft.clear();
+  void _resetComposerAction() {
+    _actionDraft.clear();
     setState(() {
       _editingId = null;
+      _replyTarget = null;
       _error = null;
     });
   }
@@ -103,7 +121,9 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   Future<void> _save() async {
     if (_isMutating) return;
     final editingId = _editingId;
-    final draft = editingId == null ? _draft : _editDraft;
+    final replyTarget = _replyTarget;
+    final isNewComment = editingId == null && replyTarget == null;
+    final draft = isNewComment ? _draft : _actionDraft;
     final content = draft.text.trim();
     if (content.isEmpty || content.runes.length > 2000) {
       setState(() {
@@ -120,18 +140,23 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     });
     try {
       final count = editingId == null
-          ? await _api.createFoodHackComment(widget.postId, content)
+          ? await _api.createFoodHackComment(widget.postId, content,
+              parentId: replyTarget?.id)
           : await _api.updateFoodHackComment(widget.postId, editingId, content);
       if (!mounted) return;
-      if (editingId == null) {
+      if (isNewComment) {
         draft.clear();
       } else {
-        _cancelEditing();
+        _resetComposerAction();
       }
       await _refreshAfterMutation(count);
     } on FoodHackCommentNotFound {
       if (!mounted) return;
-      setState(() => _error = 'Komentar tidak ditemukan.');
+      setState(() {
+        _error = replyTarget == null
+            ? 'Komentar tidak ditemukan.'
+            : 'Komentar yang dibalas sudah tidak tersedia. Pilih komentar lain.';
+      });
       await _reload();
     } on FoodHackNotFound {
       if (mounted) setState(() => _error = 'Food Hack tidak ditemukan.');
@@ -182,11 +207,11 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
       if (!mounted || confirmed != true) return;
       final count = await _api.deleteFoodHackComment(widget.postId, comment.id);
       if (!mounted) return;
-      if (_editingId == comment.id) _cancelEditing();
+      _resetIfTargetDeleted(comment);
       await _refreshAfterMutation(count);
     } on FoodHackCommentNotFound {
       if (!mounted) return;
-      if (_editingId == comment.id) _cancelEditing();
+      _resetIfTargetDeleted(comment);
       _showMessage('Komentar tidak ditemukan.');
       widget.onChanged?.call();
       await _reload();
@@ -201,6 +226,12 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
       }
     } finally {
       if (mounted) setState(() => _isDeleting = false);
+    }
+  }
+
+  void _resetIfTargetDeleted(FoodHackComment comment) {
+    if (_editingId == comment.id || _replyTarget?.id == comment.id) {
+      _resetComposerAction();
     }
   }
 
@@ -272,12 +303,18 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
                 if (data.comments.isEmpty)
                   const Text('Belum ada komentar.',
                       style: CommunityStyles.body),
-                for (final comment in data.comments)
+                for (final entry in data.threadedComments)
                   _CommentCard(
-                    comment: comment,
-                    showActions: comment.canEdit && data.canComment && !isGuest,
-                    onEdit: _isMutating ? null : () => _startEditing(comment),
-                    onDelete: _isMutating ? null : () => _delete(comment),
+                    comment: entry.comment,
+                    depth: entry.depth,
+                    canReply: data.canComment && !isGuest,
+                    canManage:
+                        entry.comment.canEdit && data.canComment && !isGuest,
+                    onReply:
+                        _isMutating ? null : () => _startReply(entry.comment),
+                    onEdit:
+                        _isMutating ? null : () => _startEditing(entry.comment),
+                    onDelete: _isMutating ? null : () => _delete(entry.comment),
                   ),
               ],
             );
@@ -289,6 +326,8 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
 
   Widget _composer() {
     final isEditing = _editingId != null;
+    final replyTarget = _replyTarget;
+    final isReplying = replyTarget != null;
     const border = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(12)),
       borderSide: BorderSide(color: CommunityStyles.line),
@@ -297,15 +336,24 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
       key: _composerKey,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (replyTarget != null) ...[
+          Text('Membalas kepada ${replyTarget.author}',
+              style: CommunityStyles.body),
+          const SizedBox(height: 8),
+        ],
         TextField(
-          key: ValueKey(_editingId),
-          controller: isEditing ? _editDraft : _draft,
+          key: ValueKey((_editingId, replyTarget?.id)),
+          controller: isEditing || isReplying ? _actionDraft : _draft,
           readOnly: _isMutating,
           minLines: 2,
           maxLines: 5,
           style: CommunityStyles.body,
           decoration: InputDecoration(
-            labelText: isEditing ? 'Edit komentar' : 'Tulis komentar',
+            labelText: switch ((isEditing, isReplying)) {
+              (true, _) => 'Edit komentar',
+              (_, true) => 'Tulis balasan',
+              _ => 'Tulis komentar',
+            },
             border: border,
             enabledBorder: border,
             filled: true,
@@ -326,15 +374,19 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
               style: FilledButton.styleFrom(
                   backgroundColor: CommunityStyles.action),
               child: Text(
-                isEditing
-                    ? (_isSaving ? 'Menyimpan…' : 'Simpan komentar')
-                    : (_isSaving ? 'Mengirim…' : 'Kirim komentar'),
+                switch ((_isSaving, isEditing, isReplying)) {
+                  (true, true, _) => 'Menyimpan…',
+                  (true, _, _) => 'Mengirim…',
+                  (_, true, _) => 'Simpan komentar',
+                  (_, _, true) => 'Kirim balasan',
+                  _ => 'Kirim komentar',
+                },
               ),
             ),
-            if (isEditing)
+            if (isEditing || isReplying)
               TextButton(
-                onPressed: _isMutating ? null : _cancelEditing,
-                child: const Text('Batal edit'),
+                onPressed: _isMutating ? null : _resetComposerAction,
+                child: Text(isEditing ? 'Batal edit' : 'Batal balas'),
               ),
           ],
         ),
@@ -346,13 +398,19 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
 class _CommentCard extends StatelessWidget {
   const _CommentCard({
     required this.comment,
-    required this.showActions,
+    required this.depth,
+    required this.canReply,
+    required this.canManage,
+    required this.onReply,
     required this.onEdit,
     required this.onDelete,
   });
 
   final FoodHackComment comment;
-  final bool showActions;
+  final int depth;
+  final bool canReply;
+  final bool canManage;
+  final VoidCallback? onReply;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -361,7 +419,11 @@ class _CommentCard extends StatelessWidget {
     final isReply = comment.parentId != null;
     return Container(
       width: double.infinity,
-      margin: EdgeInsetsDirectional.only(start: isReply ? 20 : 0, bottom: 10),
+      // Batasi indentasi agar balasan panjang tetap terbaca di layar sempit.
+      margin: EdgeInsetsDirectional.only(
+        start: depth.clamp(0, 2).toDouble() * 16,
+        bottom: 10,
+      ),
       padding: const EdgeInsets.all(13),
       decoration: CommunityStyles.card.copyWith(
         color: isReply ? CommunityStyles.pill : Colors.white,
@@ -381,18 +443,22 @@ class _CommentCard extends StatelessWidget {
             ),
           const SizedBox(height: 4),
           Text(comment.content, style: CommunityStyles.body),
-          if (showActions)
+          if (canReply || canManage)
             Wrap(
               spacing: 4,
               children: [
-                TextButton(onPressed: onEdit, child: const Text('Edit')),
-                TextButton(
-                  onPressed: onDelete,
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
+                if (canReply)
+                  TextButton(onPressed: onReply, child: const Text('Balas')),
+                if (canManage) ...[
+                  TextButton(onPressed: onEdit, child: const Text('Edit')),
+                  TextButton(
+                    onPressed: onDelete,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    child: const Text('Hapus'),
                   ),
-                  child: const Text('Hapus'),
-                ),
+                ],
               ],
             ),
         ],

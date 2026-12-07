@@ -73,10 +73,10 @@ class CommunityApi {
     return FoodHackCommentList.fromJson(_foodHackResponse(response));
   }
 
-  Future<int> createFoodHackComment(int id, String content) {
+  Future<int> createFoodHackComment(int id, String content, {int? parentId}) {
     return _mutateComment(
       '/api/community/food-hacks/$id/comments/',
-      {'content': content},
+      {'content': content, if (parentId != null) 'parent_id': parentId},
     );
   }
 
@@ -98,7 +98,7 @@ class CommunityApi {
 
   Future<int> _mutateComment(
     String path,
-    Map<String, String> fields, {
+    Map<String, Object> fields, {
     int? expectedId,
   }) async {
     final response = await _postFoodHack(
@@ -129,7 +129,7 @@ class CommunityApi {
 
   // CookieRequest menyediakan postJson dan selalu mendekode isi respons.
   Future<Map<String, dynamic>> _postFoodHack(
-      String path, Map<String, String> fields) async {
+      String path, Map<String, Object> fields) async {
     final response = await _request
         .postJson(ApiConfig.url(path), jsonEncode(fields))
         .timeout(const Duration(seconds: 15));
