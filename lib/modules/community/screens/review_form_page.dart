@@ -1,0 +1,348 @@
+import 'package:flutter/material.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
+
+import '../../../widgets/app_drawer.dart';
+import '../models/community_models.dart';
+import '../services/community_api.dart';
+import '../widgets/community_app_bar.dart';
+import '../widgets/community_bottom_action.dart';
+import '../widgets/community_styles.dart';
+
+class ReviewFormPage extends StatefulWidget {
+  const ReviewFormPage({super.key});
+
+  @override
+  State<ReviewFormPage> createState() => _ReviewFormPageState();
+}
+
+class _ReviewFormPageState extends State<ReviewFormPage> {
+  final _content = TextEditingController();
+  late final CommunityApi _api;
+  late Future<List<ReviewableOrder>> _orders;
+  String? _orderId;
+  int? _rating;
+  bool _preselectSingleOrder = true;
+  bool _isSubmitting = false;
+  ReviewCreationFailure? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _api = CommunityApi(context.read<CookieRequest>());
+    _orders = _api.fetchReviewableOrders();
+  }
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  ReviewableOrder? _selectedOrder(List<ReviewableOrder> orders) {
+    if (_orderId == null && _preselectSingleOrder && orders.length == 1) {
+      return orders.single;
+    }
+    for (final order in orders) {
+      if (order.id == _orderId) return order;
+    }
+    return null;
+  }
+
+  void _reloadOrders({bool replaceSelection = false}) {
+    setState(() {
+      if (replaceSelection) {
+        // Draf tetap ada, tetapi jangan pindahkan otomatis ke pesanan lain.
+        _orderId = null;
+        _preselectSingleOrder = false;
+      }
+      _error = null;
+      _orders = _api.fetchReviewableOrders();
+    });
+  }
+
+  Future<void> _submit(ReviewableOrder? order) async {
+    if (_isSubmitting) return;
+    final rating = _rating;
+    final content = _content.text.trim();
+    if (order == null || rating == null || content.isEmpty) {
+      setState(() {
+        _error = ReviewCreationFailure(
+          order: order == null ? 'Pilih pesanan yang ingin diulas.' : null,
+          rating: rating == null ? 'Pilih rating 1 sampai 5 bintang.' : null,
+          content: content.isEmpty ? 'Isi ulasan wajib diisi.' : null,
+        );
+      });
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+    try {
+      final id = await _api.createVerifiedReview(
+        orderId: order.id,
+        rating: rating,
+        content: content,
+      );
+      if (mounted) Navigator.of(context).pop(id);
+    } on ReviewCreationFailure catch (error) {
+      if (mounted) setState(() => _error = error);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = const ReviewCreationFailure(
+            message:
+                'Penerbitan belum bisa dikonfirmasi. Muat ulang daftar pesanan sebelum mencoba lagi.',
+          );
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<ReviewableOrder>>(
+      future: _orders,
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        final orders = snapshot.data ?? const <ReviewableOrder>[];
+        final selected = _selectedOrder(orders);
+        return PopScope(
+          canPop: !_isSubmitting,
+          child: Scaffold(
+            backgroundColor: CommunityStyles.cream,
+            appBar:
+                buildCommunityAppBar(context, accountEnabled: !_isSubmitting),
+            drawer: const AppDrawer(currentId: 'community'),
+            drawerEnableOpenDragGesture: !_isSubmitting,
+            bottomNavigationBar: !loading && orders.isNotEmpty
+                ? CommunityBottomAction(
+                    label: _isSubmitting ? 'Menerbitkan…' : 'Terbitkan ulasan',
+                    onPressed: _isSubmitting ? null : () => _submit(selected),
+                  )
+                : null,
+            body: SafeArea(
+              top: false,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: CommunityStyles.maxWidth),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: CommunityStyles.horizontalPadding,
+                      vertical: 20,
+                    ),
+                    children: [
+                      Text(
+                        'Tulis Verified Review',
+                        style: CommunityStyles.heading
+                            .copyWith(fontSize: 34, height: 1.15),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Satu ulasan untuk setiap pesanan selesai.',
+                        style: CommunityStyles.body
+                            .copyWith(color: CommunityStyles.muted),
+                      ),
+                      const SizedBox(height: 16),
+                      if (loading)
+                        const Center(
+                          child: CircularProgressIndicator(
+                              semanticsLabel: 'Memuat pesanan'),
+                        )
+                      else if (snapshot.hasError) ...[
+                        Text(
+                          switch (snapshot.error) {
+                            ReviewCreationFailure(message: final message?) =>
+                              message,
+                            _ => 'Daftar pesanan gagal dimuat.',
+                          },
+                          style: CommunityStyles.body,
+                        ),
+                        TextButton(
+                            onPressed: _reloadOrders,
+                            child: const Text('Coba lagi')),
+                      ] else if (orders.isEmpty)
+                        const Text(
+                          'Belum ada pesanan selesai yang bisa diulas.',
+                          style: CommunityStyles.body,
+                        )
+                      else
+                        ..._reviewFields(context, orders, selected),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _reviewFields(
+    BuildContext context,
+    List<ReviewableOrder> orders,
+    ReviewableOrder? selected,
+  ) {
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(color: CommunityStyles.line),
+    );
+    final localizations = MaterialLocalizations.of(context);
+    final error = _error;
+    return [
+      if (orders.length > 1 || selected == null)
+        InputDecorator(
+          decoration:
+              const InputDecoration(labelText: 'Pesanan', border: border),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: selected?.id,
+              isExpanded: true,
+              hint: const Text('Pilih pesanan'),
+              items: [
+                for (final order in orders)
+                  DropdownMenuItem(
+                    value: order.id,
+                    child: Text(
+                      '${order.foodName} · ${localizations.formatShortDate(order.pickupDate)} · ${order.id.split('-').first}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _isSubmitting
+                  ? null
+                  : (id) => setState(() {
+                        _orderId = id;
+                        _error = null;
+                      }),
+            ),
+          ),
+        ),
+      if (selected != null) ...[
+        const SizedBox(height: 8),
+        _OrderSummary(order: selected),
+      ],
+      if (error?.order case final message?) ...[
+        _errorText(context, message),
+        if (selected != null)
+          TextButton(
+            onPressed: () => _reloadOrders(replaceSelection: true),
+            child: const Text('Muat ulang pesanan'),
+          ),
+      ],
+      const SizedBox(height: 14),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (var rating = 1; rating <= 5; rating++)
+            Semantics(
+              selected: rating == _rating,
+              child: IconButton(
+                tooltip: '$rating bintang',
+                style: IconButton.styleFrom(
+                  backgroundColor: (_rating ?? 0) >= rating
+                      ? CommunityStyles.rating
+                      : CommunityStyles.review,
+                  foregroundColor: (_rating ?? 0) >= rating
+                      ? Colors.white
+                      : CommunityStyles.rating,
+                ),
+                onPressed: _isSubmitting
+                    ? null
+                    : () => setState(() {
+                          _rating = rating;
+                          _error = null;
+                        }),
+                icon: const Icon(Icons.star_rounded, size: 19),
+              ),
+            ),
+        ],
+      ),
+      if (error?.rating case final message?) _errorText(context, message),
+      const SizedBox(height: 14),
+      TextField(
+        controller: _content,
+        readOnly: _isSubmitting,
+        minLines: 4,
+        maxLines: 7,
+        style: CommunityStyles.body,
+        decoration: InputDecoration(
+          labelText: 'Ulasan kamu',
+          alignLabelWithHint: true,
+          border: border,
+          enabledBorder: border,
+          fillColor: Colors.white,
+          filled: true,
+          errorText: error?.content,
+          errorMaxLines: 3,
+        ),
+        onChanged: (_) {
+          if (_error?.content != null) setState(() => _error = null);
+        },
+      ),
+      if (error?.message case final message?) ...[
+        _errorText(context, message),
+        TextButton(
+          onPressed: () => _reloadOrders(replaceSelection: true),
+          child: const Text('Muat ulang pesanan'),
+        ),
+      ],
+    ];
+  }
+
+  Widget _errorText(BuildContext context, String message) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(message,
+            style: CommunityStyles.body.copyWith(
+              color: Theme.of(context).colorScheme.error,
+            )),
+      ),
+    );
+  }
+}
+
+class _OrderSummary extends StatelessWidget {
+  const _OrderSummary({required this.order});
+
+  final ReviewableOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = order.totalPrice.split('.');
+    final whole = parts.first.replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
+    final cents =
+        parts.length == 2 && parts.last != '00' ? ',${parts.last}' : '';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: CommunityStyles.card.copyWith(color: CommunityStyles.pill),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(order.foodName,
+              style:
+                  CommunityStyles.body.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 5),
+          Text('Selesai · ${order.merchantName}', style: CommunityStyles.body),
+          const SizedBox(height: 6),
+          Text('Rp$whole$cents',
+              style: CommunityStyles.body.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: CommunityStyles.action,
+              )),
+        ],
+      ),
+    );
+  }
+}

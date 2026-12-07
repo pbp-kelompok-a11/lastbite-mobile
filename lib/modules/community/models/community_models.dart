@@ -125,3 +125,29 @@ class VerifiedReviewDetail {
   final VerifiedReview post;
   final String? merchantReply;
 }
+
+class ReviewableOrder {
+  const ReviewableOrder({
+    required this.id,
+    required this.foodName,
+    required this.merchantName,
+    required this.pickupDate,
+    required this.totalPrice,
+  });
+
+  factory ReviewableOrder.fromJson(Map<String, dynamic> json) {
+    return ReviewableOrder(
+      id: json['id'] as String,
+      foodName: json['food_name'] as String,
+      merchantName: json['merchant_name'] as String,
+      pickupDate: DateTime.parse(json['pickup_date'] as String),
+      totalPrice: json['total_price'] as String,
+    );
+  }
+
+  final String id;
+  final String foodName;
+  final String merchantName;
+  final DateTime pickupDate;
+  final String totalPrice;
+}

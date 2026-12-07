@@ -17,6 +17,7 @@ import '../widgets/community_styles.dart';
 import 'food_hack_detail_page.dart';
 import 'food_hack_form_page.dart';
 import 'review_detail_page.dart';
+import 'review_form_page.dart';
 
 /// Menampilkan Food Hack dan ulasan terverifikasi pada halaman Community.
 class CommunityPage extends StatefulWidget {
@@ -116,6 +117,19 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
+  Future<void> _openReviewForm() async {
+    final reviewId = await Navigator.of(context).push(
+      MaterialPageRoute<int>(builder: (_) => const ReviewFormPage()),
+    );
+    if (!mounted || reviewId == null) return;
+
+    unawaited(_loadPage(_requestedPage));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Ulasan berhasil diterbitkan.')),
+    );
+    _openReviewDetail(reviewId);
+  }
+
   Future<void> _openFoodHackForm() async {
     final postId = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => const FoodHackFormPage()),
@@ -136,8 +150,8 @@ class _CommunityPageState extends State<CommunityPage> {
     final isGuest = !request.loggedIn;
     final role = request.jsonData['role'];
     final isMerchant = !isGuest && role == 'merchant';
-    final canCreateFoodHack =
-        !isGuest && (role == 'customer' || role == 'merchant');
+    final isCustomer = !isGuest && role == 'customer';
+    final canCreateFoodHack = isCustomer || isMerchant;
     return Scaffold(
       backgroundColor: CommunityStyles.cream,
       appBar: buildCommunityAppBar(context),
@@ -196,6 +210,18 @@ class _CommunityPageState extends State<CommunityPage> {
                                     _loadPage(1, filters: filters),
                               ),
                             ),
+                            if (isCustomer &&
+                                _filters.type != CommunityFeedType.foodHack)
+                              SliverToBoxAdapter(
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: TextButton.icon(
+                                    onPressed: _openReviewForm,
+                                    icon: const Icon(Icons.star_border_rounded),
+                                    label: const Text('Tulis Verified Review'),
+                                  ),
+                                ),
+                              ),
                             if (feed != null && feed.posts.isNotEmpty)
                               ..._buildFeed(feed)
                             else

@@ -15,6 +15,16 @@ class VerifiedReviewNotFound implements Exception {
   const VerifiedReviewNotFound();
 }
 
+class ReviewCreationFailure implements Exception {
+  const ReviewCreationFailure(
+      {this.order, this.rating, this.content, this.message});
+
+  final String? order;
+  final String? rating;
+  final String? content;
+  final String? message;
+}
+
 class FoodHackCommentNotFound implements Exception {
   const FoodHackCommentNotFound();
 }
@@ -199,6 +209,50 @@ class CommunityApi {
       throw const VerifiedReviewNotFound();
     }
     return VerifiedReviewDetail.fromJson(response);
+  }
+
+  Future<List<ReviewableOrder>> fetchReviewableOrders() async {
+    final response = await _request
+        .get(ApiConfig.url('/api/community/reviewable-orders/'))
+        .timeout(const Duration(seconds: 10));
+    if (response is Map<String, dynamic>) {
+      final results = response['results'];
+      if (results is List) {
+        return results
+            .cast<Map<String, dynamic>>()
+            .map(ReviewableOrder.fromJson)
+            .toList();
+      }
+      throw ReviewCreationFailure(message: _firstError(response['detail']));
+    }
+    throw const FormatException(
+        'Respons pesanan yang bisa diulas tidak valid.');
+  }
+
+  Future<int> createVerifiedReview({
+    required String orderId,
+    required int rating,
+    required String content,
+  }) async {
+    final response = await _request
+        .postJson(
+          ApiConfig.url('/api/community/reviews/'),
+          jsonEncode(
+              {'related_order': orderId, 'rating': rating, 'content': content}),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response is! Map<String, dynamic>) {
+      throw const FormatException('Respons penerbitan ulasan tidak valid.');
+    }
+    final id = response['id'];
+    if (id is int && id > 0) return id;
+    throw ReviewCreationFailure(
+      order: _firstError(response['related_order']),
+      rating: _firstError(response['rating']),
+      content: _firstError(response['content']),
+      message:
+          _firstError(response['detail']) ?? _firstError(response['__all__']),
+    );
   }
 
   Map<String, dynamic> _foodHackResponse(Object? response) {
