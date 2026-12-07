@@ -14,6 +14,7 @@ import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/store_card.dart';
 import '../widgets/store_map.dart';
+import 'manage_store_page.dart';
 import 'store_detail_page.dart';
 import 'wishlist_page.dart';
 
@@ -128,12 +129,21 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
     );
   }
 
+  Future<void> _openManageStore() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ManageStorePage()),
+    );
+    // Toko bisa berubah (diedit, dinonaktifkan, dihapus) di halaman itu.
+    if (mounted) await _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
     final isGuest = !request.loggedIn;
-    final isCustomer =
-        request.loggedIn && request.jsonData['role'] == 'customer';
+    final role = request.loggedIn ? request.jsonData['role'] : null;
+    final isCustomer = role == 'customer';
+    final isMerchant = role == 'merchant';
 
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
@@ -190,7 +200,17 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
                             ..._buildResults(snapshot, loading),
                             if (isCustomer)
                               SliverToBoxAdapter(
-                                child: _WishlistLink(onTap: _openWishlist),
+                                child: _PageLink(
+                                  title: 'Buka Wishlist',
+                                  onTap: _openWishlist,
+                                ),
+                              ),
+                            if (isMerchant)
+                              SliverToBoxAdapter(
+                                child: _PageLink(
+                                  title: 'Kelola toko',
+                                  onTap: _openManageStore,
+                                ),
                               ),
                           ],
                         ),
@@ -332,9 +352,12 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
   }
 }
 
-class _WishlistLink extends StatelessWidget {
-  const _WishlistLink({required this.onTap});
+/// Tautan ke halaman lain: "Buka Wishlist" (customer)
+/// atau "Kelola toko" (merchant).
+class _PageLink extends StatelessWidget {
+  const _PageLink({required this.title, required this.onTap});
 
+  final String title;
   final VoidCallback onTap;
 
   @override
@@ -342,7 +365,7 @@ class _WishlistLink extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(
-        'Buka Wishlist',
+        title,
         style: MerchantStyles.body.copyWith(fontWeight: FontWeight.w700),
       ),
       trailing: const Icon(

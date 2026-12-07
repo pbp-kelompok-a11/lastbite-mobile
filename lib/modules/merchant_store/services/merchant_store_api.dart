@@ -4,6 +4,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../../../core/api_config.dart';
 import '../models/merchant_store.dart';
+import '../models/store_form_data.dart';
 import '../models/store_wishlist.dart';
 
 /// Kesalahan dari API Merchant Store dengan pesan yang siap ditampilkan.
@@ -14,6 +15,18 @@ class MerchantStoreApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Isian form ditolak server. [fieldErrors] berisi pesan per kolom,
+/// misalnya {'phone': 'Nomor telepon tidak valid. ...'}.
+class MerchantStoreFormException extends MerchantStoreApiException {
+  MerchantStoreFormException(this.fieldErrors)
+      : super(
+          fieldErrors['non_field_errors'] ??
+              'Periksa kembali isian yang ditandai merah.',
+        );
+
+  final Map<String, String> fieldErrors;
 }
 
 /// Titik lokasi pencarian toko.
@@ -142,6 +155,94 @@ class MerchantStoreApi {
     throw _failure(response, 'Alamat gagal dicari. Coba lagi.');
   }
 
+  // ---------------- Kelola toko (khusus merchant) ----------------
+
+  /// GET /api/merchant-stores/my/ -> {"store": {...} | null}
+  Future<MerchantStore?> fetchMyStore() async {
+    final response = await _request
+        .get(ApiConfig.url('${_basePath}my/'))
+        .timeout(_timeout);
+
+    if (response is Map && response.containsKey('store')) {
+      final store = response['store'];
+      return store is Map
+          ? MerchantStore.fromJson(Map<String, dynamic>.from(store))
+          : null;
+    }
+    throw _failure(response, 'Data tokomu gagal dimuat.');
+  }
+
+  /// POST /api/merchant-stores/my/ (buat toko baru).
+  Future<StoreSaveResult> createStore(StoreFormData data) {
+    return _saveStore('${_basePath}my/', data, 'Toko gagal dibuat.');
+  }
+
+  /// POST /api/merchant-stores/my/edit/ (ubah toko).
+  Future<StoreSaveResult> updateStore(StoreFormData data) {
+    return _saveStore(
+      '${_basePath}my/edit/',
+      data,
+      'Perubahan toko gagal disimpan.',
+    );
+  }
+
+  Future<StoreSaveResult> _saveStore(
+    String path,
+    StoreFormData data,
+    String fallback,
+  ) async {
+    final response = await _request
+        .postJson(ApiConfig.url(path), jsonEncode(data.toJson()))
+        .timeout(_timeout);
+
+    if (response is Map && response['store'] is Map) {
+      final warning = response['warning'];
+      return StoreSaveResult(
+        store: MerchantStore.fromJson(
+          Map<String, dynamic>.from(response['store'] as Map),
+        ),
+        message: response['message'] as String? ?? '',
+        warning: warning is String && warning.isNotEmpty ? warning : null,
+      );
+    }
+    throw _formFailure(response, fallback);
+  }
+
+  /// POST /api/merchant-stores/my/toggle-active/
+  Future<({bool isActive, String message})> toggleStoreActive() async {
+    final response = await _request
+        .postJson(
+          ApiConfig.url('${_basePath}my/toggle-active/'),
+          jsonEncode(<String, Object>{}),
+        )
+        .timeout(_timeout);
+
+    if (response is Map && response['is_active'] is bool) {
+      return (
+        isActive: response['is_active'] as bool,
+        message: response['message'] as String? ?? '',
+      );
+    }
+    throw _failure(response, 'Status toko gagal diubah.');
+  }
+
+  /// POST /api/merchant-stores/my/delete/ -> pesan sukses.
+  Future<String> deleteStore() async {
+    final response = await _request
+        .postJson(
+          ApiConfig.url('${_basePath}my/delete/'),
+          jsonEncode(<String, Object>{}),
+        )
+        .timeout(_timeout);
+
+    if (response is Map &&
+        response['detail'] == null &&
+        response['message'] is String) {
+      return response['message'] as String;
+    }
+    throw _failure(response, 'Toko gagal dihapus.');
+  }
+
   Map<String, String> _locationQuery(SearchLocation? location) {
     if (location == null) return const {};
     return {
@@ -164,6 +265,22 @@ class MerchantStoreApi {
       return MerchantStoreApiException(response['detail'] as String);
     }
     return MerchantStoreApiException(fallback);
+  }
+
+  /// Kesalahan validasi DRF berbentuk {"kolom": ["pesan", ...]}.
+  MerchantStoreApiException _formFailure(Object? response, String fallback) {
+    if (response is Map && response['detail'] is! String) {
+      final fieldErrors = <String, String>{};
+      response.forEach((key, value) {
+        if (value is List && value.isNotEmpty) {
+          fieldErrors['$key'] = '${value.first}';
+        } else if (value is String) {
+          fieldErrors['$key'] = value;
+        }
+      });
+      if (fieldErrors.isNotEmpty) return MerchantStoreFormException(fieldErrors);
+    }
+    return _failure(response, fallback);
   }
 }
 
