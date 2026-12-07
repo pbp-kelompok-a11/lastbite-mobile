@@ -7,10 +7,19 @@ import 'store_photo.dart';
 /// Kartu toko di direktori dan wishlist:
 /// foto, nama, "4,8★ · 0,8 km", dan status jam buka.
 class StoreCard extends StatelessWidget {
-  const StoreCard({super.key, required this.store, required this.onTap});
+  const StoreCard({
+    super.key,
+    required this.store,
+    required this.onTap,
+    this.footer,
+  });
 
   final MerchantStore store;
   final VoidCallback onTap;
+
+  /// Teks baris ketiga. Jika null, tampilkan status jam buka.
+  /// Wishlist memakai ini untuk "1 Surprise Bag tersedia".
+  final String? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -51,9 +60,9 @@ class StoreCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        storeHoursLine(store),
+                        footer ?? storeHoursLine(store),
                         style: MerchantStyles.body.copyWith(
-                          color: store.isOpen
+                          color: footer != null || store.isOpen
                               ? MerchantStyles.open
                               : MerchantStyles.closed,
                           fontSize: 12,

@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../../../core/api_config.dart';
 import '../models/merchant_store.dart';
+import '../models/store_wishlist.dart';
 
 /// Kesalahan dari API Merchant Store dengan pesan yang siap ditampilkan.
 class MerchantStoreApiException implements Exception {
@@ -53,10 +56,7 @@ class MerchantStoreApi {
     final response = await _request
         .get(_url(_basePath, {
           if (query.trim().isNotEmpty) 'q': query.trim(),
-          if (location != null) ...{
-            'lat': '${location.latitude}',
-            'lng': '${location.longitude}',
-          },
+          ..._locationQuery(location),
           if (location != null && radiusKm != null) 'radius': '$radiusKm',
           if (openOnly) 'open': '1',
         }))
@@ -71,24 +71,58 @@ class MerchantStoreApi {
     throw _failure(response, 'Daftar toko gagal dimuat.');
   }
 
-    /// GET /api/merchant-stores/{id}/?lat=&lng=
+  /// GET /api/merchant-stores/{id}/?lat=&lng=
   Future<MerchantStore> fetchStoreDetail(
     int id, {
     SearchLocation? location,
   }) async {
     final response = await _request
-        .get(_url('$_basePath$id/', {
-          if (location != null) ...{
-            'lat': '${location.latitude}',
-            'lng': '${location.longitude}',
-          },
-        }))
+        .get(_url('$_basePath$id/', _locationQuery(location)))
         .timeout(_timeout);
 
     if (response is Map<String, dynamic> && response['id'] is int) {
       return MerchantStore.fromJson(response);
     }
     throw _failure(response, 'Detail toko gagal dimuat.');
+  }
+
+  /// POST /api/merchant-stores/{id}/wishlist/ (khusus customer).
+  /// Menyimpan toko jika belum ada di Wishlist, menghapusnya jika sudah ada.
+  Future<({bool wishlisted, String message})> toggleWishlist(int storeId) async {
+    final response = await _request
+        .postJson(
+          ApiConfig.url('$_basePath$storeId/wishlist/'),
+          jsonEncode(<String, Object>{}),
+        )
+        .timeout(_timeout);
+
+    if (response is Map && response['wishlisted'] is bool) {
+      return (
+        wishlisted: response['wishlisted'] as bool,
+        message: response['message'] as String? ?? '',
+      );
+    }
+    throw _failure(response, 'Wishlist gagal diperbarui.');
+  }
+
+  /// GET /api/merchant-stores/wishlist/?lat=&lng= (khusus customer).
+  Future<StoreWishlist> fetchWishlist({SearchLocation? location}) async {
+    final response = await _request
+        .get(_url('${_basePath}wishlist/', _locationQuery(location)))
+        .timeout(_timeout);
+
+    if (response is Map<String, dynamic> && response['stores'] is List) {
+      return StoreWishlist.fromJson(response);
+    }
+    throw _failure(response, 'Wishlist gagal dimuat.');
+  }
+
+  Map<String, String> _locationQuery(SearchLocation? location) {
+    if (location == null) return const {};
+    return {
+      'lat': '${location.latitude}',
+      'lng': '${location.longitude}',
+    };
   }
 
   String _url(String path, Map<String, String> query) {

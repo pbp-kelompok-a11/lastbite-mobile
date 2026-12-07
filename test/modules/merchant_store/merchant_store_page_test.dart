@@ -207,6 +207,31 @@ void main() {
 
       expect(find.text('Roti Senja'), findsWidgets);
       expect(find.text('Buka · 10.00–20.00'), findsOneWidget);
+            // Tamu juga melihat tombol Simpan (diarahkan ke login).
+      expect(find.text('Simpan'), findsOneWidget);
+
+      // ListView hanya membangun item yang terlihat, jadi gulir dulu.
+      await tester.scrollUntilVisible(
+        find.text('081200001024 · roti@example.com'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('081200001024 · roti@example.com'),
+        findsOneWidget,
+      );
+
+      expect(find.text('Roti Senja'), findsWidgets);
+      expect(find.text('Buka · 10.00–20.00'), findsOneWidget);
+      // Tamu juga melihat tombol Simpan (diarahkan ke login).
+      expect(find.text('Simpan'), findsOneWidget);
+
+      // ListView hanya membangun item yang terlihat, jadi gulir dulu.
+      await tester.scrollUntilVisible(
+        find.text('081200001024 · roti@example.com'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.text('081200001024 · roti@example.com'),
         findsOneWidget,
@@ -217,6 +242,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.text('Surprise Bag tersedia'), findsOneWidget);
       expect(find.text('Surprise Bag tersedia'), findsOneWidget);
       expect(find.text('-50%'), findsOneWidget);
       expect(find.text('Rp20.000'), findsOneWidget);

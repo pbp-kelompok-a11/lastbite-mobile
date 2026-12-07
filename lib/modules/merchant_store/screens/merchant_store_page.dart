@@ -12,6 +12,7 @@ import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/store_card.dart';
 import 'store_detail_page.dart';
+import 'wishlist_page.dart';
 
 /// Halaman utama modul: direktori toko (tab Daftar).
 class MerchantStorePage extends StatefulWidget {
@@ -59,7 +60,7 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
   Future<void> _reload() async {
     _searchDebounce?.cancel();
     final result = _fetchStores();
-        setState(() {
+    setState(() {
       _stores = result;
     });
     try {
@@ -77,10 +78,20 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
     );
   }
 
+  void _openWishlist() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WishlistPage(location: _location),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
     final isGuest = !request.loggedIn;
+    final isCustomer =
+        request.loggedIn && request.jsonData['role'] == 'customer';
 
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
@@ -124,6 +135,10 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
                               ),
                             ),
                             ..._buildResults(snapshot, loading),
+                            if (isCustomer)
+                              SliverToBoxAdapter(
+                                child: _WishlistLink(onTap: _openWishlist),
+                              ),
                           ],
                         ),
                       ),
@@ -182,6 +197,29 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
         },
       ),
     ];
+  }
+}
+
+class _WishlistLink extends StatelessWidget {
+  const _WishlistLink({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        'Buka Wishlist',
+        style: MerchantStyles.body.copyWith(fontWeight: FontWeight.w700),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 20,
+        color: MerchantStyles.ink,
+      ),
+      onTap: onTap,
+    );
   }
 }
 
