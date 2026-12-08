@@ -13,17 +13,19 @@ class EcoPeriodFilter extends StatelessWidget {
     required this.selectedPeriod,
     required this.onPeriodChanged,
   });
-
+  
   @override
   Widget build(BuildContext context) {
-    return Row(
+    // Memakai Wrap agar tombol filter otomatis turun baris pada layar kecil / font besar
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
         _PeriodChip(
           label: 'Minggu',
           isActive: selectedPeriod == 'weekly',
           onTap: () => onPeriodChanged('weekly'),
         ),
-        const SizedBox(width: 8),
         _PeriodChip(
           label: 'Bulan',
           isActive: selectedPeriod == 'monthly',
