@@ -8,6 +8,8 @@ class FoodHackComment {
     required this.parentId,
     required this.parentAuthor,
     required this.canEdit,
+    this.authorIsMerchant = false,
+    this.isPostAuthor,
     this.likeCount = 0,
     this.hasLiked = false,
   });
@@ -21,6 +23,8 @@ class FoodHackComment {
       parentId: json['parent_id'] as int?,
       parentAuthor: json['parent_author'] as String?,
       canEdit: json['can_edit'] as bool,
+      authorIsMerchant: json['author_is_merchant'] as bool? ?? false,
+      isPostAuthor: json['is_post_author'] as bool?,
       likeCount: json['like_count'] as int? ?? 0,
       hasLiked: json['has_liked'] as bool? ?? false,
     );
@@ -33,6 +37,8 @@ class FoodHackComment {
   final int? parentId;
   final String? parentAuthor;
   final bool canEdit;
+  final bool authorIsMerchant;
+  final bool? isPostAuthor;
   final int likeCount;
   final bool hasLiked;
 }

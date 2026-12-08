@@ -104,7 +104,7 @@ class _CommunityPageState extends State<CommunityPage> {
           postId: postId,
           showCommentsOnOpen: showComments,
           onChanged: () {
-            if (mounted) unawaited(_loadPage(_requestedPage));
+            if (mounted) unawaited(_refreshCurrentPage());
           },
         ),
       ),
@@ -119,6 +119,11 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
+  Future<void> _refreshCurrentPage() async {
+    // Pencarian yang terjadwal akan mengambil hasil baru dari halaman pertama.
+    if (_searchDebounce?.isActive != true) await _loadPage(_requestedPage);
+  }
+
   Future<void> _toggleLike(int postId) async {
     if (!context.read<CookieRequest>().loggedIn) {
       AuthService.openLogin(context);
@@ -128,9 +133,9 @@ class _CommunityPageState extends State<CommunityPage> {
     setState(() => _pendingLikes.add(postId));
     try {
       await _api.toggleFoodHackUpvote(postId);
-      if (mounted) await _loadPage(_requestedPage);
+      if (mounted) await _refreshCurrentPage();
     } on FoodHackNotFound {
-      if (mounted) await _loadPage(_requestedPage);
+      if (mounted) await _refreshCurrentPage();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -141,6 +146,7 @@ class _CommunityPageState extends State<CommunityPage> {
                 : 'Suka belum bisa dikonfirmasi.',
           )),
         );
+        if (error is! FoodHackMutationFailure) await _refreshCurrentPage();
       }
     } finally {
       if (mounted) setState(() => _pendingLikes.remove(postId));
@@ -161,7 +167,7 @@ class _CommunityPageState extends State<CommunityPage> {
     );
     if (!mounted || reviewId == null) return;
 
-    unawaited(_loadPage(_requestedPage));
+    unawaited(_refreshCurrentPage());
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Ulasan berhasil diterbitkan.')),
     );
@@ -182,7 +188,7 @@ class _CommunityPageState extends State<CommunityPage> {
     if (!mounted || postId == null) return;
 
     // Muat ulang halaman aktif tanpa mengubah pilihan filter atau posisi feed.
-    unawaited(_loadPage(_requestedPage));
+    unawaited(_refreshCurrentPage());
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Food Hack berhasil diterbitkan.')),
     );
@@ -203,7 +209,7 @@ class _CommunityPageState extends State<CommunityPage> {
       drawer: const AppDrawer(currentId: 'community'),
       bottomNavigationBar: canOpenFoodHackForm
           ? CommunityBottomAction(
-              label: 'Tulis Food Hack',
+              label: isGuest ? 'Masuk untuk berbagi' : 'Tulis Food Hack',
               onPressed: _openFoodHackForm,
             )
           : null,

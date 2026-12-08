@@ -32,6 +32,7 @@ class FoodHack extends CommunityPost {
     required super.author,
     required super.createdAt,
     required this.upvoteCount,
+    this.authorIsMerchant = false,
     this.hasUpvoted = false,
     this.commentCount,
   });
@@ -43,6 +44,7 @@ class FoodHack extends CommunityPost {
       content: json['content'] as String,
       author: json['author'] as String,
       upvoteCount: json['upvote_count'] as int,
+      authorIsMerchant: json['author_is_merchant'] as bool? ?? false,
       hasUpvoted: json['has_upvoted'] as bool? ?? false,
       commentCount: json['comment_count'] as int?,
       createdAt: DateTime.parse(json['created_at'] as String),
@@ -50,6 +52,7 @@ class FoodHack extends CommunityPost {
   }
 
   final int upvoteCount;
+  final bool authorIsMerchant;
   final bool hasUpvoted;
   final int? commentCount;
 }

@@ -273,13 +273,20 @@ class CommunityApi {
     }
     final id = response['id'];
     if (id is int && id > 0) return id;
-    throw ReviewCreationFailure(
+    final failure = ReviewCreationFailure(
       order: _firstError(response['related_order']),
       rating: _firstError(response['rating']),
       content: _firstError(response['content']),
       message:
           _firstError(response['detail']) ?? _firstError(response['__all__']),
     );
+    if (failure.order == null &&
+        failure.rating == null &&
+        failure.content == null &&
+        failure.message == null) {
+      throw const FormatException('Respons penerbitan ulasan tidak valid.');
+    }
+    throw failure;
   }
 
   Map<String, dynamic> _foodHackResponse(Object? response) {
