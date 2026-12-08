@@ -117,7 +117,8 @@ class CommunityFeedControls extends StatelessWidget {
                             onFiltersChanged(filters.copyWith(rating: rating)),
                       ),
                     )
-                  else if (!isGuest)
+                  else if (!isGuest ||
+                      filters.type == CommunityFeedType.foodHack)
                     FilterChip(
                       label: Text(
                         filters.type == CommunityFeedType.all

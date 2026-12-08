@@ -5,8 +5,13 @@ import 'community_styles.dart';
 
 /// Kartu untuk kedua jenis posting Community.
 class CommunityPostCard extends StatelessWidget {
-  CommunityPostCard.foodHack(FoodHack post, {super.key, required this.onTap})
-      : title = post.title,
+  CommunityPostCard.foodHack(
+    FoodHack post, {
+    super.key,
+    required this.onTap,
+    this.onLike,
+    this.onComments,
+  })  : title = post.title,
         content = post.content,
         author = post.author,
         createdAt = post.createdAt,
@@ -15,12 +20,14 @@ class CommunityPostCard extends StatelessWidget {
         likeCount = post.upvoteCount,
         hasUpvoted = post.hasUpvoted,
         commentCount = post.commentCount,
+        orderSummary = '',
         _isDetail = false;
 
   CommunityPostCard.review(
     VerifiedReview post, {
     super.key,
     this.onTap,
+    this.orderSummary = '',
     bool isDetail = false,
   })  : title = post.title,
         content = post.content,
@@ -31,6 +38,8 @@ class CommunityPostCard extends StatelessWidget {
         likeCount = null,
         hasUpvoted = false,
         commentCount = null,
+        onLike = null,
+        onComments = null,
         _isDetail = isDetail;
 
   final String title;
@@ -43,21 +52,19 @@ class CommunityPostCard extends StatelessWidget {
   final bool hasUpvoted;
   final int? commentCount;
   final VoidCallback? onTap;
+  final VoidCallback? onLike;
+  final VoidCallback? onComments;
+  final String orderSummary;
   final bool _isDetail;
 
   @override
   Widget build(BuildContext context) {
     final merchant = merchantName;
     final isReview = merchant != null;
-    final localizations = MaterialLocalizations.of(context);
-    final localDate = createdAt.toLocal();
-    final monthDay = localizations.formatShortMonthDay(localDate);
-    final date = _isDetail
-        ? '$monthDay ${localizations.formatYear(localDate)}'
-        : monthDay;
+    final date = formatCommunityDate(createdAt, includeYear: _isDetail);
     final score = rating;
     final count = likeCount;
-    return Padding(
+    final card = Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Material(
         type: MaterialType.transparency,
@@ -81,7 +88,7 @@ class CommunityPostCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     child: Text(
-                      isReview ? '✓ Verified Review' : 'Food Hack',
+                      isReview ? '✓ Ulasan terverifikasi' : 'Food Hack',
                       style: CommunityStyles.body.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -90,16 +97,19 @@ class CommunityPostCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  title,
-                  style: CommunityStyles.heading
-                      .copyWith(fontSize: 23, height: 1.15),
+                Semantics(
+                  header: _isDetail,
+                  child: Text(
+                    title,
+                    style: CommunityStyles.heading
+                        .copyWith(fontSize: _isDetail ? 32 : 23, height: 1.15),
+                    maxLines: _isDetail ? null : 3,
+                    overflow: _isDetail ? null : TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  isReview && !_isDetail
-                      ? '$author · $merchant · $date'
-                      : '$author · $date',
+                  isReview ? '$author · $merchant · $date' : '$author · $date',
                   style: CommunityStyles.body.copyWith(
                     color: CommunityStyles.muted,
                     fontSize: 11,
@@ -125,37 +135,55 @@ class CommunityPostCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (orderSummary.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      orderSummary,
+                      style: CommunityStyles.body.copyWith(
+                        color: CommunityStyles.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                 if (content.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(content, style: CommunityStyles.body),
+                    child: Text(
+                      content,
+                      style: CommunityStyles.body,
+                      maxLines: _isDetail ? null : 3,
+                      overflow: _isDetail ? null : TextOverflow.ellipsis,
+                    ),
                   ),
                 if (count != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Wrap(
+                      spacing: 6,
                       children: [
-                        if (hasUpvoted) ...[
-                          const Icon(
-                            Icons.favorite,
-                            size: 13,
-                            color: CommunityStyles.ink,
-                            semanticLabel: 'Sudah disukai',
+                        TextButton.icon(
+                          onPressed: onLike,
+                          style: hasUpvoted
+                              ? TextButton.styleFrom(
+                                  backgroundColor: CommunityStyles.pill,
+                                  foregroundColor: CommunityStyles.ink,
+                                )
+                              : null,
+                          icon: Icon(
+                            hasUpvoted ? Icons.favorite : Icons.favorite_border,
+                            size: 16,
+                            semanticLabel: hasUpvoted ? 'Sudah disukai' : null,
                           ),
-                          const SizedBox(width: 4),
-                        ],
-                        Flexible(
-                          child: Text(
-                            commentCount == null
-                                ? '$count suka'
-                                : '$count suka · $commentCount komentar',
-                            style: CommunityStyles.body.copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          label: Text('$count suka'),
                         ),
+                        if (commentCount case final comments?)
+                          TextButton.icon(
+                            onPressed: onComments,
+                            icon:
+                                const Icon(Icons.chat_bubble_outline, size: 16),
+                            label: Text('$comments komentar'),
+                          ),
                       ],
                     ),
                   ),
@@ -165,5 +193,6 @@ class CommunityPostCard extends StatelessWidget {
         ),
       ),
     );
+    return Semantics(button: onTap == null ? null : true, child: card);
   }
 }

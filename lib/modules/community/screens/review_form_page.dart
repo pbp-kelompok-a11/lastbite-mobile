@@ -140,7 +140,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                     ),
                     children: [
                       Text(
-                        'Tulis Verified Review',
+                        'Tulis ulasan terverifikasi',
                         style: CommunityStyles.heading
                             .copyWith(fontSize: 34, height: 1.15),
                       ),
@@ -195,7 +195,6 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
       borderRadius: BorderRadius.all(Radius.circular(12)),
       borderSide: BorderSide(color: CommunityStyles.line),
     );
-    final localizations = MaterialLocalizations.of(context);
     final error = _error;
     return [
       if (orders.length > 1 || selected == null)
@@ -212,7 +211,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                   DropdownMenuItem(
                     value: order.id,
                     child: Text(
-                      '${order.foodName} · ${localizations.formatShortDate(order.pickupDate)} · ${order.id.split('-').first}',
+                      '${order.foodName} · ${formatCommunityDate(order.pickupDate)} · ${order.id.split('-').first}',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
