@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/community_models.dart';
 import 'community_styles.dart';
 
-/// Kartu feed baca-saja untuk kedua jenis posting Community.
+/// Kartu untuk kedua jenis posting Community.
 class CommunityPostCard extends StatelessWidget {
   CommunityPostCard.foodHack(FoodHack post, {super.key, required this.onTap})
       : title = post.title,
@@ -14,10 +14,15 @@ class CommunityPostCard extends StatelessWidget {
         rating = null,
         likeCount = post.upvoteCount,
         hasUpvoted = post.hasUpvoted,
-        commentCount = post.commentCount;
+        commentCount = post.commentCount,
+        _isDetail = false;
 
-  CommunityPostCard.review(VerifiedReview post, {super.key})
-      : title = post.title,
+  CommunityPostCard.review(
+    VerifiedReview post, {
+    super.key,
+    this.onTap,
+    bool isDetail = false,
+  })  : title = post.title,
         content = post.content,
         author = post.author,
         createdAt = post.createdAt,
@@ -26,7 +31,7 @@ class CommunityPostCard extends StatelessWidget {
         likeCount = null,
         hasUpvoted = false,
         commentCount = null,
-        onTap = null;
+        _isDetail = isDetail;
 
   final String title;
   final String content;
@@ -38,14 +43,18 @@ class CommunityPostCard extends StatelessWidget {
   final bool hasUpvoted;
   final int? commentCount;
   final VoidCallback? onTap;
+  final bool _isDetail;
 
   @override
   Widget build(BuildContext context) {
     final merchant = merchantName;
     final isReview = merchant != null;
-    final date = MaterialLocalizations.of(context).formatShortMonthDay(
-      createdAt.toLocal(),
-    );
+    final localizations = MaterialLocalizations.of(context);
+    final localDate = createdAt.toLocal();
+    final monthDay = localizations.formatShortMonthDay(localDate);
+    final date = _isDetail
+        ? '$monthDay ${localizations.formatYear(localDate)}'
+        : monthDay;
     final score = rating;
     final count = likeCount;
     return Padding(
@@ -88,7 +97,9 @@ class CommunityPostCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  isReview ? '$author · $merchant · $date' : '$author · $date',
+                  isReview && !_isDetail
+                      ? '$author · $merchant · $date'
+                      : '$author · $date',
                   style: CommunityStyles.body.copyWith(
                     color: CommunityStyles.muted,
                     fontSize: 11,

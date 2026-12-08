@@ -139,6 +139,300 @@ void main() {
     expect(request.urls.last.queryParameters['page'], '1');
   });
 
+  testWidgets('Guest membaca detail ulasan dan kembali ke filter yang sama',
+      (tester) async {
+    final request = _FeedRequest((url) async {
+      if (url.path != '/api/community/reviews/2/') return _page([_review]);
+      return {
+        ..._review,
+        'title': 'Paket makan siang masih hangat',
+        'content': 'Pickup cepat dan makanannya hangat.',
+        'rating': 4,
+        'merchant_reply': {'content': 'Terima kasih sudah mampir.'},
+        'can_reply': false,
+      };
+    });
+    await _showFeed(tester, request, width: 320);
+    await tester.pumpAndSettle();
+    final reviewFilter = find.widgetWithText(ChoiceChip, 'Ulasan');
+    await tester.tap(reviewFilter);
+    await tester.pumpAndSettle();
+    final review = find.text('Paket makan siang');
+    await tester.ensureVisible(review);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+
+    expect(request.urls.last.path, '/api/community/reviews/2/');
+    expect(find.text('Paket makan siang masih hangat'), findsNWidgets(2));
+    expect(find.text('Ulasan terverifikasi · Dapur Kita'), findsOneWidget);
+    expect(find.text('✓ Verified Review'), findsOneWidget);
+    expect(find.bySemanticsLabel('4 dari 5 bintang'), findsOneWidget);
+    expect(find.text('Pickup cepat dan makanannya hangat.'), findsOneWidget);
+    expect(find.text('Terima kasih sudah mampir.'), findsOneWidget);
+    expect(find.text('Balasan Merchant'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    final back = find.text('Kembali ke Community');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(reviewFilter).selected, isTrue);
+    expect(request.urls.last.path, '/api/community/reviews/2/');
+  });
+
+  testWidgets('Detail ulasan bisa dicoba lagi dan menangani ulasan yang hilang',
+      (tester) async {
+    var detailRequests = 0;
+    final request = _FeedRequest((url) async {
+      if (url.path != '/api/community/reviews/2/') return _page([_review]);
+      if (++detailRequests == 1) throw Exception('Offline');
+      if (detailRequests == 2) {
+        return {..._review, 'merchant_reply': null, 'can_reply': false};
+      }
+      return {'code': 'verified_review_not_found'};
+    })
+      ..loggedIn = true
+      ..jsonData = {'role': 'merchant'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paket makan siang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail ulasan gagal dimuat.'), findsOneWidget);
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Porsinya pas.'), findsOneWidget);
+    expect(find.text('Balasan Merchant'), findsNothing);
+    expect(find.text('Balas ulasan'), findsNothing);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paket makan siang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ulasan terverifikasi tidak ditemukan.'), findsOneWidget);
+    expect(find.text('✓ Verified Review'), findsNothing);
+    expect(detailRequests, 3);
+  });
+
+  testWidgets('Merchant membalas ulasan dan mengedit balasan yang sama',
+      (tester) async {
+    final second = Completer<void>();
+    final sent = <String>[];
+    final request = _FeedRequest(
+      (url) async => url.path == '/api/community/reviews/2/'
+          ? {..._review, 'can_reply': true, 'merchant_reply': null}
+          : _page([_review]),
+      publish: (url, data) async {
+        expect(url.path, '/api/community/reviews/2/reply/');
+        sent.add(data['content'] as String);
+        if (sent.length == 1) {
+          return {
+            'content': ['Balasan ditolak server.']
+          };
+        }
+        if (sent.length == 2) await second.future;
+        return {
+          ..._review,
+          'can_reply': true,
+          'merchant_reply': {'content': sent.last},
+        };
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'merchant'};
+    await _showFeed(tester, request, width: 320);
+    await tester.pumpAndSettle();
+    final review = find.text('Paket makan siang');
+    await tester.ensureVisible(review);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Balas ulasan'));
+    await tester.pumpAndSettle();
+    final send = find.text('Kirim balasan');
+    final input = find.byType(TextField);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Balasan wajib diisi.'), findsOneWidget);
+    await tester.enterText(input, 'x' * 2001);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Balasan maksimal 2.000 karakter.'), findsOneWidget);
+    expect(sent, isEmpty);
+
+    await tester.enterText(input, '  Terima kasih!  ');
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Balasan ditolak server.'), findsOneWidget);
+    expect(
+        tester.widget<TextField>(input).controller?.text, '  Terima kasih!  ');
+    await tester.tap(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Menyimpan…'), findsOneWidget);
+    expect(sent, ['Terima kasih!', 'Terima kasih!']);
+    second.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Terima kasih!'), findsOneWidget);
+    expect(find.text('Balasan Merchant'), findsOneWidget);
+
+    final edit = find.text('Edit balasan');
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller?.text, 'Terima kasih!');
+    await tester.enterText(input, 'Belum disimpan.');
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(2));
+    expect(find.text('Terima kasih!'), findsOneWidget);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await tester.enterText(input, 'Sampai jumpa lagi!');
+    await tester.tap(find.text('Simpan balasan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sampai jumpa lagi!'), findsOneWidget);
+    expect(find.text('Balasan Merchant'), findsOneWidget);
+    expect(find.text('Terima kasih!'), findsNothing);
+  });
+
+  testWidgets('Customer memilih pesanan dan menerbitkan ulasan sekali',
+      (tester) async {
+    const firstId = 'a1b2c3d4-0000-4000-8000-000000000001';
+    const secondId = 'a1b2c3d4-0000-4000-8000-000000000002';
+    final response = Completer<void>();
+    final submissions = <Map<String, dynamic>>[];
+    final created = {
+      ..._review,
+      'title': 'Review Nasi liwet',
+      'content': 'Paket masih hangat.',
+      'rating': 4,
+    };
+    var published = false;
+    final request = _FeedRequest(
+      (url) async {
+        switch (url.path) {
+          case '/api/community/reviewable-orders/':
+            return {
+              'results': [
+                for (final (id, name) in [
+                  (firstId, 'Roti isi'),
+                  (secondId, 'Nasi liwet')
+                ])
+                  {
+                    'id': id,
+                    'food_name': name,
+                    'merchant_name': 'Dapur Kita',
+                    'pickup_date': '2026-11-28',
+                    'total_price': '20000.00',
+                  },
+              ],
+            };
+          case '/api/community/reviews/2/':
+            return {...created, 'merchant_reply': null};
+          default:
+            return _page([if (published) created]);
+        }
+      },
+      publish: (url, data) async {
+        expect(url.path, '/api/community/reviews/');
+        submissions.add(data);
+        await response.future;
+        published = true;
+        return {'id': 2};
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request, width: 320);
+    await tester.pumpAndSettle();
+    final entry = find.text('Tulis Verified Review');
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+
+    final submit = find.text('Terbitkan ulasan');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih pesanan yang ingin diulas.'), findsOneWidget);
+    expect(find.text('Pilih rating 1 sampai 5 bintang.'), findsOneWidget);
+    expect(find.text('Isi ulasan wajib diisi.'), findsOneWidget);
+    expect(submissions, isEmpty);
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Nasi liwet ·'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rp20.000'), findsOneWidget);
+    await tester.tap(find.byTooltip('4 bintang'));
+    await tester.enterText(find.byType(TextField), '  Paket masih hangat.  ');
+    await tester.tap(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(submissions, [
+      {
+        'related_order': secondId,
+        'rating': 4,
+        'content': 'Paket masih hangat.'
+      },
+    ]);
+    response.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Review Nasi liwet'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('4 dari 5 bintang'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Review Nasi liwet'), findsOneWidget);
+  });
+
+  testWidgets('Pesanan tunggal terpilih dan kegagalan mempertahankan draf',
+      (tester) async {
+    const id = 'a1b2c3d4-0000-4000-8000-000000000001';
+    var loads = 0;
+    final request = _FeedRequest(
+      (url) async => url.path == '/api/community/reviewable-orders/'
+          ? {
+              'results': [
+                if (++loads == 1)
+                  {
+                    'id': id,
+                    'food_name': 'Roti isi',
+                    'merchant_name': 'Dapur Kita',
+                    'pickup_date': '2026-11-28',
+                    'total_price': '20000.00',
+                  },
+              ],
+            }
+          : _page([]),
+      publish: (_, data) async {
+        expect(data['related_order'], id);
+        return {
+          'related_order': ['Pesanan tidak tersedia atau sudah diulas.']
+        };
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tulis Verified Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Roti isi'), findsOneWidget);
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    await tester.tap(find.byTooltip('5 bintang'));
+    final input = find.byType(TextField);
+    await tester.enterText(input, 'Draf ulasan.');
+    await tester.tap(find.text('Terbitkan ulasan'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Pesanan tidak tersedia atau sudah diulas.'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text, 'Draf ulasan.');
+    await tester.tap(find.text('Muat ulang pesanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada pesanan selesai yang bisa diulas.'),
+        findsOneWidget);
+    expect(find.text('Terbitkan ulasan'), findsNothing);
+  });
+
   testWidgets('Guest bisa mengganti kategori dan tidak mendapat filter pribadi',
       (tester) async {
     final request = _FeedRequest((_) async => _page([]));
@@ -148,6 +442,7 @@ void main() {
     expect(find.text('Belum ada postingan Community.'), findsOneWidget);
     expect(find.text('Milikku'), findsNothing);
     expect(find.text('Tulis Food Hack'), findsNothing);
+    expect(find.text('Tulis Verified Review'), findsNothing);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
     await tester.pumpAndSettle();

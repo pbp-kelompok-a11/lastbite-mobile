@@ -13,6 +13,11 @@ dependencies:
   cupertino_icons: ^1.0.8
   provider: ^6.1.2
   pbp_django_auth: ^0.4.0
+  flutter_map: ^8.3.0
+  latlong2: ^0.9.1
+  geolocator: ^14.0.2
+  image_picker: ^1.1.2
+  flutter_svg: ^2.2.0
 
 dev_dependencies:
   flutter_test:
@@ -22,6 +27,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/order/
     - assets/fonts/dm_serif_display/OFL.txt
     - assets/fonts/plus_jakarta_sans/OFL.txt
   fonts:
