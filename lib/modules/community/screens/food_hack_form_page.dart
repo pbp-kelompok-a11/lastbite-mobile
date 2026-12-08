@@ -3,9 +3,9 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
-import '../widgets/community_app_bar.dart';
 import '../widgets/community_bottom_action.dart';
 import '../widgets/community_styles.dart';
 
@@ -99,7 +99,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
       canPop: !_isSubmitting,
       child: Scaffold(
         backgroundColor: CommunityStyles.cream,
-        appBar: buildCommunityAppBar(context, accountEnabled: !_isSubmitting),
+        appBar: AppHeader(title: 'Community', enabled: !_isSubmitting),
         drawer: const AppDrawer(currentId: 'community'),
         drawerEnableOpenDragGesture: !_isSubmitting,
         bottomNavigationBar: CommunityBottomAction(

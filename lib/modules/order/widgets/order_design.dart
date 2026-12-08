@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../../core/app_navigator.dart';
+import '../../../widgets/app_bottom_nav.dart';
 import '../../../widgets/app_drawer.dart';
-import '../../module_registry.dart';
+import '../../../widgets/app_header.dart';
 
 const orderInk = Color(0xff1f4d39);
 const orderGreen = Color(0xff2f694f);
@@ -53,42 +52,9 @@ class OrderScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: orderCream,
       drawer: const AppDrawer(currentId: 'order'),
-      appBar: AppBar(
-        toolbarHeight: 64,
-        backgroundColor: orderCream,
-        surfaceTintColor: Colors.transparent,
-        leadingWidth: 72,
-        titleSpacing: 3,
-        leading: Builder(
-          builder: (context) => IconButton(
-            tooltip: mainPage ? 'Menu modul' : 'Kembali',
-            onPressed: busy
-                ? null
-                : () => mainPage
-                    ? Scaffold.of(context).openDrawer()
-                    : Navigator.maybePop(context),
-            icon: _icon(mainPage ? 'leaf' : 'back'),
-          ),
-        ),
-        title: Text(title,
-            style: orderBody.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -1,
-            )),
-        actions: [
-          Builder(
-            builder: (context) => Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: IconButton(
-                tooltip: 'Menu akun dan modul',
-                onPressed:
-                    busy ? null : () => Scaffold.of(context).openDrawer(),
-                icon: _icon('profile'),
-              ),
-            ),
-          ),
-        ],
+      appBar: AppHeader(
+        title: title,
+        enabled: !busy,
       ),
       body: SafeArea(
         bottom: !showNavigation,
@@ -100,84 +66,12 @@ class OrderScaffold extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: showNavigation
-          ? SafeArea(
-              top: false,
-              child: _OrderNavigation(mainPage: mainPage, busy: busy))
+          ? AppBottomNav(
+              currentId: 'order',
+              enabled: !busy,
+              reopenCurrent: !mainPage,
+            )
           : null,
-    );
-  }
-}
-
-Widget _icon(String name) => SvgPicture.asset('assets/order/$name.svg');
-
-class _OrderNavigation extends StatelessWidget {
-  const _OrderNavigation({required this.mainPage, required this.busy});
-
-  final bool mainPage;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    const items = [
-      ('home', 'Beranda', 'home'),
-      ('surprise_bag', 'Paket', 'bag'),
-      ('order', 'Pesanan', 'orders'),
-      ('community', 'Komunitas', 'community'),
-      ('eco_impact', 'Dampak', 'leaf'),
-    ];
-    final navigator = Navigator.of(context);
-    return SizedBox(
-      height: 80,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        child: Row(
-          children: [
-            for (final (id, label, icon) in items)
-              Expanded(
-                child: Semantics(
-                  selected: id == 'order',
-                  button: true,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: busy || (mainPage && id == 'order')
-                        ? null
-                        : () {
-                            if (id == 'home') {
-                              AppNavigator.goHome(navigator);
-                            } else {
-                              AppNavigator.openModule(
-                                navigator,
-                                appModules.firstWhere((item) => item.id == id),
-                              );
-                            }
-                          },
-                    child: Ink(
-                      decoration: BoxDecoration(
-                        color: id == 'order' ? orderLime : null,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _icon(icon),
-                          const SizedBox(height: 4),
-                          Flexible(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: orderBody.copyWith(fontSize: 11),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

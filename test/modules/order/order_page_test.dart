@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lastbite_mobile/modules/order/screens/order_page.dart';
+import 'package:lastbite_mobile/widgets/app_bottom_nav.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -72,17 +73,16 @@ Future<void> _open(WidgetTester tester, CookieRequest request) async {
 }
 
 Future<void> _tap(WidgetTester tester, String label) async {
-  final target = find.text(label).last;
-  if (find.text(label).evaluate().isEmpty) {
+  final target = find.text(label).hitTestable();
+  if (target.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
-      find.text(label),
+      target,
       160,
       scrollable: find.byType(Scrollable).first,
     );
-  } else {
-    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
   }
-  await tester.tap(target);
+  await tester.tap(target.last);
   await tester.pumpAndSettle();
 }
 
@@ -91,6 +91,10 @@ void main() {
       (tester) async {
     final request = _OrderRequest('customer')..status = 'unreserved';
     await _open(tester, request);
+    final navbar = find.byType(AppBottomNav);
+    expect(navbar, findsOneWidget);
+    expect(find.descendant(of: navbar, matching: find.text('Dampak')),
+        findsOneWidget);
     await _tap(tester, 'Reservasi Surprise Bag');
     await _tap(tester, 'Paket roti');
     await tester.enterText(find.byType(TextFormField), '2');
@@ -115,6 +119,20 @@ void main() {
       (tester) async {
     final request = _OrderRequest('merchant');
     await _open(tester, request);
+    final navbar = find.byType(AppBottomNav);
+    expect(navbar, findsOneWidget);
+    for (final label in [
+      'Beranda',
+      'Toko',
+      'My Bags',
+      'Pesanan',
+      'Komunitas'
+    ]) {
+      expect(find.descendant(of: navbar, matching: find.text(label)),
+          findsOneWidget);
+    }
+    expect(find.descendant(of: navbar, matching: find.text('Dampak')),
+        findsNothing);
     expect(find.text('Reservasi Surprise Bag'), findsNothing);
     expect(find.text('Kode pickup'), findsNothing);
     await _tap(tester, 'Kelola pesanan');

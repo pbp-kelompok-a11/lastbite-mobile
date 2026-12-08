@@ -21,10 +21,20 @@ class _NavEntry {
 /// Customer, dan Merchant, dan dipakai di Beranda serta halaman utama
 /// setiap modul (lihat [AppNavigator.openModule]).
 class AppBottomNav extends StatelessWidget {
-  const AppBottomNav({super.key, required this.currentId});
+  const AppBottomNav({
+    super.key,
+    required this.currentId,
+    this.enabled = true,
+    this.reopenCurrent = false,
+  });
 
   /// Halaman yang sedang dibuka; menu dengan id ini disorot.
   final String currentId;
+
+  final bool enabled;
+
+  /// Halaman detail bisa membuka kembali halaman utama dari menu aktif.
+  final bool reopenCurrent;
 
   /// Menu "Toko" untuk merchant membuka halaman Kelola toko.
   static const manageStoreId = 'manage_store';
@@ -44,13 +54,18 @@ class AppBottomNav extends StatelessWidget {
     'Pesanan',
     Icons.receipt_long_outlined,
   );
+  static const _stores = _NavEntry(
+    'merchant_store',
+    'Toko',
+    Icons.storefront_outlined,
+  );
 
   List<_NavEntry> _entriesFor(CookieRequest request) {
     if (!request.loggedIn) {
       return const [
         _home,
         _NavEntry('surprise_bag', 'Paket', Icons.shopping_bag_outlined),
-        _NavEntry('merchant_store', 'Toko', Icons.storefront_outlined),
+        _stores,
         _community,
       ];
     }
@@ -66,6 +81,7 @@ class AppBottomNav extends StatelessWidget {
     return const [
       _home,
       _NavEntry('surprise_bag', 'Paket', Icons.shopping_bag_outlined),
+      _stores,
       _orders,
       _community,
       _NavEntry('eco_impact', 'Dampak', Icons.eco_outlined),
@@ -110,22 +126,29 @@ class AppBottomNav extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              for (final entry in _entriesFor(request))
-                Expanded(
-                  child: _NavButton(
-                    entry: entry,
-                    selected: _isSelected(entry),
-                    // Menu halaman yang sedang dibuka tidak perlu ditekan lagi.
-                    onTap: entry.id == currentId
-                        ? null
-                        : () => _open(context, entry.id),
-                  ),
-                ),
-            ],
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                children: [
+                  for (final entry in _entriesFor(request))
+                    Expanded(
+                      child: _NavButton(
+                        entry: entry,
+                        selected: _isSelected(entry),
+                        onTap: !enabled ||
+                                (entry.id == currentId && !reopenCurrent)
+                            ? null
+                            : () => _open(context, entry.id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

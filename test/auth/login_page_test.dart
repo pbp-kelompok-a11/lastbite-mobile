@@ -19,6 +19,24 @@ void main() {
     await tester.pump();
 
     expect(find.text('Username wajib diisi'), findsOneWidget);
-    expect(find.text('Password wajib diisi'), findsOneWidget);
+    expect(find.text('Kata sandi wajib diisi'), findsOneWidget);
+  });
+
+  testWidgets('Label di atas kolom dan tombol masuk di atas keyboard',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(347, 670);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(wrapTestApp(const LoginPage()));
+
+    final usernameLabel = find.text('Username');
+    final usernameField = find.byType(TextFormField).first;
+    final submit = find.widgetWithText(FilledButton, 'Masuk');
+    expect(tester.getBottomLeft(usernameLabel).dy,
+        lessThan(tester.getTopLeft(usernameField).dy));
+    expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(410));
+    expect(submit.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

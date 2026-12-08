@@ -4,10 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../../../auth/services/auth_service.dart';
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/merchant_store.dart';
 import '../services/merchant_store_api.dart';
 import '../widgets/bag_card.dart';
-import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/rating_stars.dart';
@@ -136,13 +136,14 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
     final request = context.watch<CookieRequest>();
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
-      appBar: buildMerchantAppBar(context),
+      appBar: const AppHeader(title: 'Merchant Store'),
       drawer: const AppDrawer(currentId: 'merchant_store'),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
             child: FutureBuilder<MerchantStore>(
               future: _store,
               builder: (context, snapshot) {
@@ -206,7 +207,8 @@ class _StoreDetailPageState extends State<StoreDetailPage> {
     final wishlisted = _wishlisted ?? store.wishlisted;
     // Sesuai frame "Detail toko · Tersimpan" di Figma.
     final justSaved = _wishlisted == true;
-    final subtitle = justSaved ? 'Toko ditambahkan ke Wishlist.' : store.description;
+    final subtitle =
+        justSaved ? 'Toko ditambahkan ke Wishlist.' : store.description;
 
     return [
       Text(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../widgets/app_header.dart';
 import '../models/impact_log.dart';
 import '../services/eco_impact_service.dart';
 import '../widgets/eco_impact_theme.dart';
@@ -27,7 +28,8 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
   bool _isLoading = true;
   String? _errorMessage;
   bool _initialized = false;
-  bool _hasChanged = false; // Menandai jika ada perubahan data agar dashboard ikut refresh
+  bool _hasChanged =
+      false; // Menandai jika ada perubahan data agar dashboard ikut refresh
 
   @override
   void initState() {
@@ -98,33 +100,10 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
       },
       child: Scaffold(
         backgroundColor: EcoImpactTheme.pageBackground,
-        appBar: AppBar(
-          backgroundColor: EcoImpactTheme.pageBackground,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          leading: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_rounded,
-              color: EcoImpactTheme.textPrimary,
-            ),
-            onPressed: () => Navigator.pop(context, _hasChanged),
-          ),
-          title: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: EcoImpactTheme.softGreen,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'Eco Impact',
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: EcoImpactTheme.primaryGreen,
-              ),
-            ),
-          ),
+        appBar: AppHeader(
+          title: 'Eco Impact',
+          showAccount: false,
+          onBack: () => Navigator.pop(context, _hasChanged),
         ),
         body: SafeArea(
           child: RefreshIndicator(
@@ -161,16 +140,16 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
                       child: ImpactLogCard(
                         log: log,
                         onTap: () async {
-                            final changed = await Navigator.push<bool>(
-                                context,
-                                MaterialPageRoute(
-                                builder: (_) => EcoLogDetailPage(log: log),
-                                ),
-                            );
-                            if (changed == true && mounted) {
-                                _hasChanged = true;
-                                _loadLogs();
-                            }
+                          final changed = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => EcoLogDetailPage(log: log),
+                            ),
+                          );
+                          if (changed == true && mounted) {
+                            _hasChanged = true;
+                            _loadLogs();
+                          }
                         },
                       ),
                     ),
@@ -205,16 +184,16 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
                   height: 50,
                   child: FilledButton(
                     onPressed: () async {
-                        final created = await Navigator.push<ImpactLog>(
-                            context,
-                            MaterialPageRoute(
-                            builder: (_) => const EcoLogFormPage(),
-                            ),
-                        );
-                        if (created != null && mounted) {
-                            _hasChanged = true;
-                            _loadLogs();
-                        }
+                      final created = await Navigator.push<ImpactLog>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const EcoLogFormPage(),
+                        ),
+                      );
+                      if (created != null && mounted) {
+                        _hasChanged = true;
+                        _loadLogs();
+                      }
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: EcoImpactTheme.primaryGreen,

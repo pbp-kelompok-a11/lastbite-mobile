@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../widgets/app_header.dart';
 import '../../../core/app_theme.dart';
 import '../models/impact_log.dart';
 import '../services/eco_impact_service.dart';
@@ -122,33 +123,11 @@ class _EcoLogFormPageState extends State<EcoLogFormPage> {
 
     return Scaffold(
       backgroundColor: EcoImpactTheme.pageBackground,
-      appBar: AppBar(
-        backgroundColor: EcoImpactTheme.pageBackground,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: EcoImpactTheme.textPrimary,
-          ),
-          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
-        ),
-        title: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: EcoImpactTheme.softGreen,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Text(
-            'Eco Impact',
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: EcoImpactTheme.primaryGreen,
-            ),
-          ),
-        ),
+      appBar: AppHeader(
+        title: 'Eco Impact',
+        showAccount: false,
+        enabled: !_isSubmitting,
+        onBack: () => Navigator.pop(context),
       ),
       body: SafeArea(
         child: Form(

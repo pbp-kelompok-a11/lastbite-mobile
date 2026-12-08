@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lastbite_mobile/modules/community/models/community_feed.dart';
 import 'package:lastbite_mobile/auth/screens/login_page.dart';
-import 'package:lastbite_mobile/home/screens/home_page.dart';
 import 'package:lastbite_mobile/modules/community/screens/community_page.dart';
 import 'package:lastbite_mobile/modules/community/screens/food_hack_detail_page.dart';
 import 'package:lastbite_mobile/modules/community/screens/food_hack_form_page.dart';
@@ -185,7 +184,8 @@ void main() {
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(FoodHackDetailPage), findsOneWidget);
+    expect(find.byTooltip('Kirim komentar'), findsOneWidget);
     expect(find.byType(LoginPage), findsNothing);
     expect(mutations, 0);
   });
@@ -275,7 +275,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     expect(find.text('Kembali ke Community'), findsNothing);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(tester.widget<ChoiceChip>(reviewFilter).selected, isTrue);
     expect(request.urls.last.path, '/api/community/reviews/2/');
@@ -305,7 +305,7 @@ void main() {
     expect(find.text('Balasan dari Dapur Kita'), findsNothing);
     expect(find.text('Balas ulasan'), findsNothing);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Paket makan siang'));
     await tester.pumpAndSettle();
@@ -487,7 +487,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Review Nasi liwet'), findsOneWidget);
     expect(find.bySemanticsLabel('4 dari 5 bintang'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Review Nasi liwet'), findsOneWidget);
   });
@@ -801,7 +801,7 @@ void main() {
     expect(find.text('2 komentar'), findsOneWidget);
     final requestCount = request.urls.length;
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
 
     expect(card, findsOneWidget);
@@ -834,7 +834,7 @@ void main() {
     expect(find.text('Food Hack tidak ditemukan.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsNothing);
     expect(find.text('Kembali ke Community'), findsNothing);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Olah roti sisa'), findsOneWidget);
   });
@@ -977,7 +977,7 @@ void main() {
     expect(find.text('Bekukan roti'), findsOneWidget);
     expect(find.text('Masukkan ke dalam freezer.'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('Bekukan roti'), findsOneWidget);
     expect(find.text('Simpan roti'), findsNothing);
@@ -1099,7 +1099,7 @@ void main() {
     final votedButton = find.widgetWithText(FilledButton, '8 suka');
     expect(votedButton, findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('8 suka'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Sudah disukai')), findsWidgets);
@@ -1114,7 +1114,7 @@ void main() {
     await tester.tap(votedButton);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '7 suka'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('7 suka'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Sudah disukai')), findsNothing);
@@ -1256,7 +1256,7 @@ void main() {
     expect(find.text('Tipsnya berguna.'), findsOneWidget);
     expect(tester.widget<TextField>(input).controller?.text, isEmpty);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('3 suka'), findsOneWidget);
     expect(find.text('1 komentar'), findsOneWidget);
@@ -1387,7 +1387,7 @@ void main() {
     expect(find.text('Balasan yang tetap ada.'), findsOneWidget);
     expect(find.text('Membalas Nadia'), findsNothing);
     expect(find.text('1 komentar'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('3 suka'), findsOneWidget);
     expect(find.text('1 komentar'), findsOneWidget);
@@ -1468,7 +1468,7 @@ void main() {
     expect(tester.widget<TextField>(input).controller?.text, 'Draft utama.');
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('3 suka'), findsOneWidget);
     expect(find.text('2 komentar'), findsOneWidget);
@@ -1602,7 +1602,7 @@ void main() {
     expect(find.text('3 suka'), findsOneWidget);
     expect(find.text('2 komentar'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('3 suka'), findsOneWidget);
     expect(find.text('2 komentar'), findsOneWidget);

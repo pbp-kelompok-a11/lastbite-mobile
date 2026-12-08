@@ -5,6 +5,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../../merchant_store/screens/merchant_store_page.dart';
 import '../models/catalog_filters.dart';
 import '../models/surprise_bag.dart';
@@ -273,7 +274,7 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
 
     return Scaffold(
       backgroundColor: BagStyles.cream,
-      appBar: _buildAppBar(context),
+      appBar: const AppHeader(title: 'Surprise Bag'),
       drawer: const AppDrawer(currentId: 'surprise_bag'),
       body: SafeArea(
         top: false,
@@ -316,55 +317,6 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
           ),
         ),
       ),
-    );
-  }
-
-  AppBar _buildAppBar(BuildContext context) {
-    final buttonStyle = IconButton.styleFrom(
-      backgroundColor: BagStyles.pill,
-      foregroundColor: BagStyles.ink,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-    );
-    return AppBar(
-      backgroundColor: BagStyles.cream,
-      surfaceTintColor: Colors.transparent,
-      automaticallyImplyLeading: false,
-      titleSpacing: BagStyles.horizontalPadding,
-      title: Row(
-        children: [
-          if (Navigator.canPop(context)) ...[
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(Icons.arrow_back, size: 20),
-              style: buttonStyle,
-              onPressed: () => Navigator.maybePop(context),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Text(
-              'LastBite',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: BagStyles.body.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        Builder(
-          builder: (context) => IconButton(
-            tooltip: 'Menu akun dan modul',
-            icon: const Icon(Icons.person_outline, size: 21),
-            style: buttonStyle,
-            onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
-        ),
-        const SizedBox(width: BagStyles.horizontalPadding - 8),
-      ],
     );
   }
 

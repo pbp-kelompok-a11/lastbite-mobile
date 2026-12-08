@@ -3,11 +3,11 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/merchant_store.dart';
 import '../models/store_wishlist.dart';
 import '../services/merchant_store_api.dart';
 import '../widgets/bag_card.dart';
-import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/store_card.dart';
@@ -71,13 +71,14 @@ class _WishlistPageState extends State<WishlistPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
-      appBar: buildMerchantAppBar(context),
+      appBar: const AppHeader(title: 'Merchant Store'),
       drawer: const AppDrawer(currentId: 'merchant_store'),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
             child: FutureBuilder<StoreWishlist>(
               future: _wishlist,
               builder: (context, snapshot) {

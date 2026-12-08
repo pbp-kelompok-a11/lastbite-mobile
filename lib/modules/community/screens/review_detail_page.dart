@@ -3,9 +3,9 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
-import '../widgets/community_app_bar.dart';
 import '../widgets/community_bottom_action.dart';
 import '../widgets/community_post_card.dart';
 import '../widgets/community_styles.dart';
@@ -55,7 +55,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: CommunityStyles.cream,
-      appBar: buildCommunityAppBar(context),
+      appBar: const AppHeader(title: 'Community'),
       drawer: const AppDrawer(currentId: 'community'),
       body: SafeArea(
         top: false,

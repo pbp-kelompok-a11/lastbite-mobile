@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 
 import '../../../auth/services/auth_service.dart';
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
-import '../widgets/community_app_bar.dart';
 import '../widgets/community_badge.dart';
 import '../widgets/community_edit_delete_menu.dart';
 import '../widgets/community_styles.dart';
@@ -181,7 +181,7 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
       canPop: !_isMutating,
       child: Scaffold(
         backgroundColor: CommunityStyles.cream,
-        appBar: buildCommunityAppBar(context, accountEnabled: !_isMutating),
+        appBar: AppHeader(title: 'Community', enabled: !_isMutating),
         drawer: const AppDrawer(currentId: 'community'),
         drawerEnableOpenDragGesture: !_isMutating,
         body: SafeArea(

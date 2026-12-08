@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../widgets/app_header.dart';
 import '../models/merchant_store.dart';
 import '../models/store_form_data.dart';
 import '../services/merchant_store_api.dart';
 import '../services/photo_picker.dart';
-import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/store_photo.dart';
 
@@ -151,9 +151,8 @@ class _StoreFormPageState extends State<StoreFormPage> {
       _saving = true;
     });
     try {
-      final result = _isEdit
-          ? await _api.updateStore(data)
-          : await _api.createStore(data);
+      final result =
+          _isEdit ? await _api.updateStore(data) : await _api.createStore(data);
       if (!mounted) return;
       Navigator.of(context).pop(result);
     } catch (error) {
@@ -177,12 +176,13 @@ class _StoreFormPageState extends State<StoreFormPage> {
     final error = _error;
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
-      appBar: buildMerchantAppBar(context, showMenu: false),
+      appBar: const AppHeader(title: 'Merchant Store', showAccount: false),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
             child: Form(
               key: _formKey,
               child: ListView(
@@ -239,7 +239,8 @@ class _StoreFormPageState extends State<StoreFormPage> {
                   _field(
                     controller: _address,
                     label: 'Alamat',
-                    hint: 'Contoh: Jl. Margonda Raya No. 100, Pondok Cina, Depok',
+                    hint:
+                        'Contoh: Jl. Margonda Raya No. 100, Pondok Cina, Depok',
                     helper:
                         'Tulis selengkap mungkin. Titik peta dicari otomatis dari alamat ini.',
                     serverKey: 'address',
@@ -273,7 +274,8 @@ class _StoreFormPageState extends State<StoreFormPage> {
                           label: 'Jam buka',
                           value: _opening,
                           error: _fieldErrors['opening_time'],
-                          onTap: _saving ? null : () => _pickTime(opening: true),
+                          onTap:
+                              _saving ? null : () => _pickTime(opening: true),
                         ),
                       ),
                       const SizedBox(width: 10),

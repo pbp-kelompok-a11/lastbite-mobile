@@ -4,12 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../../core/app_navigator.dart';
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../../module_registry.dart';
 import '../models/merchant_store.dart';
 import '../models/store_form_data.dart';
 import '../services/merchant_store_api.dart';
 import '../widgets/merchant_action_tile.dart';
-import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/store_card.dart';
@@ -63,7 +63,8 @@ class _ManageStorePageState extends State<ManageStorePage> {
     );
     if (result == null || !mounted) return;
     final warning = result.warning;
-    _showMessage(warning == null ? result.message : '${result.message} $warning');
+    _showMessage(
+        warning == null ? result.message : '${result.message} $warning');
     await _reload();
   }
 
@@ -155,13 +156,14 @@ class _ManageStorePageState extends State<ManageStorePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
-      appBar: buildMerchantAppBar(context),
+      appBar: const AppHeader(title: 'Merchant Store'),
       drawer: const AppDrawer(currentId: 'merchant_store'),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
             child: FutureBuilder<MerchantStore?>(
               future: _store,
               builder: (context, snapshot) {
