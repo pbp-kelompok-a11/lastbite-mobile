@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Good food deserves a second chance.'), findsOneWidget);
     expect(find.text('Jelajahi Surprise Bag'), findsOneWidget);
     expect(find.text('Cari toko terdekat'), findsOneWidget);
-    expect(find.byTooltip('Masuk'), findsOneWidget);
+    expect(find.byTooltip('Menu akun dan modul'), findsOneWidget);
 
     // Diurutkan dari stok terbanyak; paket tanpa stok tidak tampil.
     final banyak = tester.getTopLeft(find.text('Roti Banyak'));

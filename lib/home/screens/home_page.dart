@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../auth/screens/account_page.dart';
 import '../../auth/services/auth_service.dart';
 import '../../core/app_navigator.dart';
 import '../../modules/merchant_store/screens/manage_store_page.dart';
@@ -108,8 +107,6 @@ class _HomePageState extends State<HomePage> {
     if (mounted) await _reload();
   }
 
-  void _openAccount() => AccountPage.open(context);
-
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
@@ -118,11 +115,9 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
-      appBar: AppHeader(
+      appBar: const AppHeader(
         title: 'LastBite',
-        leading: const _LastBiteLogo(),
-        accountTooltip: request.loggedIn ? 'Akun' : 'Masuk',
-        onAccount: _openAccount,
+        leading: _LastBiteLogo(),
       ),
       drawer: const AppDrawer(currentId: AppNavigator.homeId),
       bottomNavigationBar: const AppBottomNav(currentId: AppNavigator.homeId),

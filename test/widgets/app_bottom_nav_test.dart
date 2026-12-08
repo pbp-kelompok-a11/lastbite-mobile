@@ -95,14 +95,18 @@ void main() {
     expect(find.byType(HomePage), findsOneWidget);
   });
 
-  testWidgets('ikon akun membuka profil Merchant', (tester) async {
+  testWidgets('ikon akun membuka drawer sebelum profil Merchant',
+      (tester) async {
     _useTallScreen(tester);
     await tester.pumpWidget(_app(_FakeRequest(role: 'merchant', responses: {
       '/api/merchant-stores/my/': {'store': null},
     })));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Akun'));
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountPage), findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, 'Pengaturan akun'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AccountPage), findsOneWidget);

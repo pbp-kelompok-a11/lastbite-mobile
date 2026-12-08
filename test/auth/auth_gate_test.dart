@@ -52,7 +52,10 @@ void main() {
     expect(find.text(_guestHero), findsOneWidget);
     expect(find.byType(LoginPage), findsNothing);
 
-    await tester.tap(find.byTooltip('Masuk'));
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk dulu, yuk'), findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, 'Pengaturan akun'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk dulu, yuk'), findsOneWidget);
     await tester.tap(find.text('Masuk'));
@@ -80,7 +83,6 @@ void main() {
     await tester.pumpWidget(_app(request));
     await tester.pumpAndSettle();
     expect(find.textContaining('customer.'), findsOneWidget);
-    expect(find.byTooltip('Masuk'), findsNothing);
 
     tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
     await tester.pumpAndSettle();
@@ -125,7 +127,7 @@ void main() {
   testWidgets('Guest dapat membuka login melalui drawer', (tester) async {
     await tester.pumpWidget(_app(_SessionRequest()));
     await tester.pumpAndSettle();
-    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ListTile, 'Logout'), findsNothing);
     await tester.tap(find.widgetWithText(ListTile, 'Masuk'));
@@ -137,7 +139,9 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app(_SessionRequest()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Masuk'));
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Pengaturan akun'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buat akun'));
     await tester.pumpAndSettle();
