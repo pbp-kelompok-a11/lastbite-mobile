@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/app_navigator.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/app_header.dart';
 import '../../merchant_store/screens/merchant_store_page.dart';
@@ -14,17 +15,33 @@ import '../widgets/bag_catalog_card.dart';
 import '../widgets/bag_status.dart';
 import '../widgets/bag_styles.dart';
 import '../widgets/catalog_filter_sheet.dart';
+import 'bag_detail_page.dart';
+import 'my_bags_page.dart';
 
-/// Halaman utama modul: katalog Surprise Bag dengan pencarian, filter,
-/// urutan, paginasi, dan wishlist (khusus Customer).
-class SurpriseBagPage extends StatefulWidget {
+/// Halaman utama modul (menu "Paket" / "My Bags" di bar bawah).
+/// Merchant mengelola paket miliknya; Guest dan Customer melihat katalog.
+class SurpriseBagPage extends StatelessWidget {
   const SurpriseBagPage({super.key});
 
   @override
-  State<SurpriseBagPage> createState() => _SurpriseBagPageState();
+  Widget build(BuildContext context) {
+    final request = context.watch<CookieRequest>();
+    final isMerchant =
+        request.loggedIn && request.jsonData['role'] == 'merchant';
+    return isMerchant ? const MyBagsPage() : const BagCatalogPage();
+  }
 }
 
-class _SurpriseBagPageState extends State<SurpriseBagPage> {
+/// Katalog Surprise Bag dengan pencarian, filter, urutan, paginasi,
+/// dan wishlist (khusus Customer).
+class BagCatalogPage extends StatefulWidget {
+  const BagCatalogPage({super.key});
+
+  @override
+  State<BagCatalogPage> createState() => _BagCatalogPageState();
+}
+
+class _BagCatalogPageState extends State<BagCatalogPage> {
   /// Opsi kategori jarang berubah, jadi disimpan selama aplikasi hidup
   /// (cache) agar tidak diminta ulang setiap halaman dibuka.
   static BagOptions? _cachedOptions;
@@ -239,14 +256,32 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
   }
 
   void _replaceBag(String id, SurpriseBag Function(SurpriseBag) update) {
+    if (!mounted) return;
     final index = _bags.indexWhere((bag) => bag.id == id);
     if (index == -1) return;
     setState(() => _bags[index] = update(_bags[index]));
   }
 
-  void _openStoreDirectory() {
+  void _openDetail(SurpriseBag bag) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const MerchantStorePage()),
+      MaterialPageRoute<void>(
+        builder: (_) => BagDetailPage(
+          bagId: bag.id,
+          initial: bag,
+          // Wishlist / stok yang berubah di detail ikut tampil di katalog.
+          onChanged: (updated) => _replaceBag(updated.id, (_) => updated),
+        ),
+      ),
+    );
+  }
+
+  /// Sama seperti menu "Toko" di bar bawah: direktori toko jadi halaman
+  /// utama (dengan bar bawah), tombol back kembali ke Beranda.
+  void _openStoreDirectory() {
+    AppNavigator.openPage(
+      Navigator.of(context),
+      id: 'merchant_store',
+      builder: (_) => const MerchantStorePage(),
     );
   }
 
@@ -470,6 +505,7 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
           return BagCatalogCard(
             key: ValueKey(bag.id),
             bag: bag,
+            onTap: () => _openDetail(bag),
             onToggleWishlist: isCustomer ? () => _toggleWishlist(bag) : null,
           );
         },

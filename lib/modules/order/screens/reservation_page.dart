@@ -46,7 +46,8 @@ class _ReservationPageState extends State<ReservationPage> {
     final order = await Navigator.push<Order>(
       context,
       MaterialPageRoute(
-          builder: (_) => _ReservationConfirmation(api: widget.api, bag: bag)),
+          builder: (_) =>
+              ReservationConfirmationPage(api: widget.api, bag: bag)),
     );
     if (!mounted) return;
     _selecting = false;
@@ -109,18 +110,25 @@ class _ReservationPageState extends State<ReservationPage> {
   }
 }
 
-class _ReservationConfirmation extends StatefulWidget {
-  const _ReservationConfirmation({required this.api, required this.bag});
+/// Konfirmasi jumlah paket lalu kirim reservasi. Publik agar halaman
+/// detail Surprise Bag bisa langsung membuka langkah ini; hasilnya
+/// (`Navigator.pop`) berupa [Order] yang baru dibuat.
+class ReservationConfirmationPage extends StatefulWidget {
+  const ReservationConfirmationPage({
+    super.key,
+    required this.api,
+    required this.bag,
+  });
 
   final OrderApi api;
   final ReservableBag bag;
 
   @override
-  State<_ReservationConfirmation> createState() =>
+  State<ReservationConfirmationPage> createState() =>
       _ReservationConfirmationState();
 }
 
-class _ReservationConfirmationState extends State<_ReservationConfirmation> {
+class _ReservationConfirmationState extends State<ReservationConfirmationPage> {
   final _form = GlobalKey<FormState>();
   final _quantity = TextEditingController(text: '1');
   final _keys = <int, String>{};
