@@ -5,10 +5,10 @@ import 'package:provider/provider.dart';
 import '../../../core/app_navigator.dart';
 import '../../../widgets/app_bottom_nav.dart';
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../../merchant_store/screens/manage_store_page.dart';
 import '../models/surprise_bag.dart';
 import '../services/surprise_bag_api.dart';
-import '../widgets/bag_app_bar.dart';
 import '../widgets/bag_status.dart';
 import '../widgets/bag_styles.dart';
 import '../widgets/my_bag_tile.dart';
@@ -232,7 +232,7 @@ class _MyBagsPageState extends State<MyBagsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: BagStyles.cream,
-      appBar: buildBagAppBar(context),
+      appBar: const AppHeader(title: 'Surprise Bag'),
       drawer: const AppDrawer(currentId: 'surprise_bag'),
       body: SafeArea(
         top: false,

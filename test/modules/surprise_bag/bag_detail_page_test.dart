@@ -267,7 +267,7 @@ void main() {
 
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
 
     expect(find.byType(SurpriseBagPage), findsOneWidget);

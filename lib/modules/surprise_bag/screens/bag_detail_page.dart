@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../auth/services/auth_service.dart';
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../../merchant_store/screens/store_detail_page.dart';
 import '../../order/models/order.dart';
 import '../../order/screens/order_detail_page.dart';
@@ -11,7 +12,6 @@ import '../../order/screens/reservation_page.dart';
 import '../../order/services/order_api.dart';
 import '../models/surprise_bag.dart';
 import '../services/surprise_bag_api.dart';
-import '../widgets/bag_app_bar.dart';
 import '../widgets/bag_catalog_card.dart';
 import '../widgets/bag_status.dart';
 import '../widgets/bag_styles.dart';
@@ -190,7 +190,7 @@ class _BagDetailPageState extends State<BagDetailPage> {
 
     return Scaffold(
       backgroundColor: BagStyles.cream,
-      appBar: buildBagAppBar(context, title: 'Surprise Bag'),
+      appBar: const AppHeader(title: 'Surprise Bag'),
       drawer: const AppDrawer(currentId: 'surprise_bag'),
       body: SafeArea(
         top: false,
