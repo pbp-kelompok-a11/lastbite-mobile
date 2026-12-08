@@ -24,6 +24,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
   int? _rating;
   bool _preselectSingleOrder = true;
   bool _isSubmitting = false;
+  bool _needsOrderReload = false;
   ReviewCreationFailure? _error;
 
   @override
@@ -57,12 +58,13 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
         _preselectSingleOrder = false;
       }
       _error = null;
+      _needsOrderReload = false;
       _orders = _api.fetchReviewableOrders();
     });
   }
 
   Future<void> _submit(ReviewableOrder? order) async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || _needsOrderReload) return;
     final rating = _rating;
     final content = _content.text.trim();
     if (order == null || rating == null || content.isEmpty) {
@@ -93,6 +95,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     } catch (_) {
       if (mounted) {
         setState(() {
+          _needsOrderReload = true;
           _error = const ReviewCreationFailure(
             message:
                 'Penerbitan belum bisa dikonfirmasi. Muat ulang daftar pesanan sebelum mencoba lagi.',
@@ -123,7 +126,9 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
             bottomNavigationBar: !loading && orders.isNotEmpty
                 ? CommunityBottomAction(
                     label: _isSubmitting ? 'Menerbitkan…' : 'Terbitkan ulasan',
-                    onPressed: _isSubmitting ? null : () => _submit(selected),
+                    onPressed: _isSubmitting || _needsOrderReload
+                        ? null
+                        : () => _submit(selected),
                   )
                 : null,
             body: SafeArea(
@@ -220,7 +225,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                   ? null
                   : (id) => setState(() {
                         _orderId = id;
-                        _error = null;
+                        if (!_needsOrderReload) _error = null;
                       }),
             ),
           ),
@@ -258,7 +263,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                     ? null
                     : () => setState(() {
                           _rating = rating;
-                          _error = null;
+                          if (!_needsOrderReload) _error = null;
                         }),
                 icon: const Icon(Icons.star_rounded, size: 19),
               ),
@@ -284,13 +289,17 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           errorMaxLines: 3,
         ),
         onChanged: (_) {
-          if (_error?.content != null) setState(() => _error = null);
+          if (!_needsOrderReload && _error?.content != null) {
+            setState(() => _error = null);
+          }
         },
       ),
       if (error?.message case final message?) ...[
         _errorText(context, message),
         TextButton(
-          onPressed: () => _reloadOrders(replaceSelection: true),
+          onPressed: _isSubmitting
+              ? null
+              : () => _reloadOrders(replaceSelection: true),
           child: const Text('Muat ulang pesanan'),
         ),
       ],

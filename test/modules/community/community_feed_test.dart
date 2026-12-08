@@ -51,7 +51,9 @@ Map<String, dynamic> _comment(
 }) =>
     {
       'id': id,
-      'author': 'Nadia',
+      'author': author,
+      'author_is_merchant': authorIsMerchant,
+      if (isPostAuthor != null) 'is_post_author': isPostAuthor,
       'content': content,
       'created_at': '2026-12-02T04:30:00Z',
       'parent_id': parentId,
