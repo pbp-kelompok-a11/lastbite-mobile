@@ -5,13 +5,14 @@ import 'bag_catalog_card.dart';
 import 'bag_styles.dart';
 
 /// Satu baris di My Bags: info paket, pengatur stok (−/+), saklar tampil
-/// di katalog, dan menu hapus.
+/// di katalog, dan menu edit / hapus.
 class MyBagTile extends StatelessWidget {
   const MyBagTile({
     super.key,
     required this.bag,
     required this.onStockDelta,
     required this.onActiveChanged,
+    required this.onEdit,
     required this.onDelete,
     this.onTap,
     this.busy = false,
@@ -20,6 +21,7 @@ class MyBagTile extends StatelessWidget {
   final SurpriseBag bag;
   final ValueChanged<int> onStockDelta;
   final ValueChanged<bool> onActiveChanged;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback? onTap;
 
@@ -89,9 +91,20 @@ class MyBagTile extends StatelessWidget {
                       enabled: !busy,
                       icon: const Icon(Icons.more_vert, color: BagStyles.ink),
                       onSelected: (value) {
+                        if (value == 'edit') onEdit();
                         if (value == 'delete') onDelete();
                       },
                       itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_outlined, color: BagStyles.ink),
+                              SizedBox(width: 8),
+                              Text('Edit paket'),
+                            ],
+                          ),
+                        ),
                         PopupMenuItem(
                           value: 'delete',
                           child: Row(

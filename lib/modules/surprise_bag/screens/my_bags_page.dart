@@ -13,6 +13,7 @@ import '../widgets/bag_status.dart';
 import '../widgets/bag_styles.dart';
 import '../widgets/my_bag_tile.dart';
 import 'bag_detail_page.dart';
+import 'bag_form_page.dart';
 import 'surprise_bag_page.dart';
 
 /// Filter status di My Bags. [value] dikirim ke `?status=`.
@@ -190,6 +191,36 @@ class _MyBagsPageState extends State<MyBagsPage> {
     }
   }
 
+  /// Buka form Tambah ([bag] null) atau Edit. Hasilnya langsung dipasang
+  /// di daftar tanpa memuat ulang semuanya.
+  Future<void> _openForm([SurpriseBag? bag]) async {
+    final result = await Navigator.of(context).push<BagSaveResult>(
+      MaterialPageRoute(builder: (_) => BagFormPage(bag: bag)),
+    );
+    if (result == null || !mounted) return;
+    _showMessage(result.message);
+    if (_loading || _error != null) {
+      _reload();
+      return;
+    }
+    final saved = result.bag;
+    final fitsFilter = switch (_filter) {
+      BagStatusFilter.all => true,
+      BagStatusFilter.active => saved.isActive,
+      BagStatusFilter.inactive => !saved.isActive,
+    };
+    setState(() {
+      final index = _bags.indexWhere((item) => item.id == saved.id);
+      if (index == -1) {
+        if (fitsFilter) _bags.insert(0, saved);
+      } else if (fitsFilter) {
+        _bags[index] = saved;
+      } else {
+        _bags.removeAt(index);
+      }
+    });
+  }
+
   void _openDetail(SurpriseBag bag) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -234,6 +265,14 @@ class _MyBagsPageState extends State<MyBagsPage> {
       backgroundColor: BagStyles.cream,
       appBar: const AppHeader(title: 'Surprise Bag'),
       drawer: const AppDrawer(currentId: 'surprise_bag'),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('my-bags-add'),
+        onPressed: () => _openForm(),
+        backgroundColor: BagStyles.green,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah Surprise Bag'),
+      ),
       body: SafeArea(
         top: false,
         child: Center(
@@ -248,7 +287,9 @@ class _MyBagsPageState extends State<MyBagsPage> {
                   BagStyles.horizontalPadding,
                   16,
                   BagStyles.horizontalPadding,
-                  24,
+                  // Ruang untuk tombol "Tambah Surprise Bag" agar
+                  // tidak menutupi tautan paling bawah.
+                  96,
                 ),
                 children: [
                   Text(
@@ -332,6 +373,7 @@ class _MyBagsPageState extends State<MyBagsPage> {
           onTap: () => _openDetail(bag),
           onStockDelta: (delta) => _changeStock(bag, delta),
           onActiveChanged: (value) => _setActive(bag, value),
+          onEdit: () => _openForm(bag),
           onDelete: () => _delete(bag),
         ),
     ];
