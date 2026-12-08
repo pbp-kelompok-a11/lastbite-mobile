@@ -8,6 +8,8 @@ import '../widgets/eco_impact_theme.dart';
 import '../widgets/eco_log_card.dart';
 import '../widgets/eco_period_filter.dart';
 import '../widgets/eco_state_views.dart';
+import 'eco_log_detail_page.dart';
+import 'eco_log_form_page.dart';
 
 /// Halaman daftar riwayat catatan Eco Impact berdasarkan periode yang dipilih.
 class EcoHistoryPage extends StatefulWidget {
@@ -25,7 +27,7 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
   bool _isLoading = true;
   String? _errorMessage;
   bool _initialized = false;
-  final bool _hasChanged = false; // Menandai jika ada perubahan data agar dashboard ikut refresh
+  bool _hasChanged = false; // Menandai jika ada perubahan data agar dashboard ikut refresh
 
   @override
   void initState() {
@@ -158,8 +160,17 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: ImpactLogCard(
                         log: log,
-                        onTap: () {
-                          // Akan dihubungkan ke EcoLogDetailPage pada Commit #20
+                        onTap: () async {
+                            final changed = await Navigator.push<bool>(
+                                context,
+                                MaterialPageRoute(
+                                builder: (_) => EcoLogDetailPage(log: log),
+                                ),
+                            );
+                            if (changed == true && mounted) {
+                                _hasChanged = true;
+                                _loadLogs();
+                            }
                         },
                       ),
                     ),
@@ -193,8 +204,17 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
                   width: double.infinity,
                   height: 50,
                   child: FilledButton(
-                    onPressed: () {
-                      // Akan dihubungkan ke EcoLogFormPage pada Commit #20
+                    onPressed: () async {
+                        final created = await Navigator.push<ImpactLog>(
+                            context,
+                            MaterialPageRoute(
+                            builder: (_) => const EcoLogFormPage(),
+                            ),
+                        );
+                        if (created != null && mounted) {
+                            _hasChanged = true;
+                            _loadLogs();
+                        }
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: EcoImpactTheme.primaryGreen,

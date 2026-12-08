@@ -12,6 +12,9 @@ import '../widgets/eco_metric_grid.dart';
 import '../widgets/eco_period_filter.dart';
 import '../widgets/eco_state_views.dart';
 import '../widgets/eco_trend_chart.dart';
+import '../models/impact_log.dart';
+import 'eco_history_page.dart';
+import 'eco_log_form_page.dart';
 
 /// Halaman utama Dashboard Eco Impact (Impact Journal & Green Wallet).
 /// Menampilkan ringkasan metrik periode, grafik tren karbon, level gamifikasi,
@@ -182,12 +185,16 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                 EcoLevelCard(level: _summary!.level),
                 const SizedBox(height: 14),
                 _HistoryNavCard(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Halaman Riwayat Dampak segera dibuka.'),
+                  onTap: () async {
+                    final changed = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EcoHistoryPage(initialPeriod: _selectedPeriod),
                       ),
                     );
+                    if (changed == true && mounted) {
+                      _loadSummary();
+                    }
                   },
                 ),
                 const SizedBox(height: 16),
@@ -195,12 +202,16 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                   width: double.infinity,
                   height: 50,
                   child: FilledButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Form Tambah Catatan segera dibuka.'),
+                    onPressed: () async {
+                      final created = await Navigator.push<ImpactLog>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const EcoLogFormPage(),
                         ),
                       );
+                      if (created != null && mounted) {
+                        _loadSummary();
+                      }
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: EcoImpactTheme.primaryGreen,

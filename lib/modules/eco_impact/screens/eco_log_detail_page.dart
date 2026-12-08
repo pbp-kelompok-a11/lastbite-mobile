@@ -7,6 +7,7 @@ import '../services/eco_impact_service.dart';
 import '../widgets/eco_delete_bottom_sheet.dart';
 import '../widgets/eco_impact_theme.dart';
 import '../widgets/eco_metric_grid.dart';
+import 'eco_log_form_page.dart';
 
 /// Halaman detail satu catatan ImpactLog.
 /// Memastikan catatan otomatis dari pesanan bersifat read-only (imutabel),
@@ -23,7 +24,7 @@ class EcoLogDetailPage extends StatefulWidget {
 class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
   late ImpactLog _log;
   bool _isDeleting = false;
-  final bool _hasModified = false;
+  bool _hasModified = false;
 
   @override
   void initState() {
@@ -187,10 +188,21 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
                         height: 46,
                         child: FilledButton(
                           onPressed: _isDeleting
-                              ? null
-                              : () {
-                                  // Akan dihubungkan ke EcoLogFormPage pada Commit #20
-                                },
+                            ? null
+                            : () async {
+                                final updated = await Navigator.push<ImpactLog>(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => EcoLogFormPage(existingLog: _log),
+                                ),
+                                );
+                                if (updated != null && mounted) {
+                                setState(() {
+                                    _log = updated;
+                                    _hasModified = true;
+                                });
+                                }
+                            },
                           style: FilledButton.styleFrom(
                             backgroundColor: EcoImpactTheme.primaryGreen,
                             shape: RoundedRectangleBorder(
