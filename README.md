@@ -49,7 +49,7 @@ Aplikasi mobile Flutter terhubung dengan situs web backend Django pada PWS melal
 | Order | `GET /api/orders/` |
 | Merchant Store | `GET /api/merchant-stores/` |
 | Community | `GET /api/community/food-hacks/`, `GET /api/community/reviews/` |
-| Eco Impact | `GET /api/eco-impact/logs/` |
+| Eco Impact | `GET /api/eco-impact/summary/`, `GET /api/eco-impact/logs/`, `POST /api/eco-impact/logs/create/`, `POST /api/eco-impact/logs/<uuid>/edit/`, `POST /api/eco-impact/logs/<uuid>/delete/` |
 
 Base URL: https://fathir-atha-lastbite-pbp-kelompok-a11.pws.cs.ui.ac.id
 
