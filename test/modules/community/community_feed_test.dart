@@ -43,6 +43,9 @@ Map<String, dynamic> _page(
 Map<String, dynamic> _comment(
   int id,
   String content, {
+  String author = 'Nadia',
+  bool authorIsMerchant = false,
+  bool? isPostAuthor,
   int? parentId,
   String? parentAuthor,
   bool canEdit = false,
@@ -110,6 +113,19 @@ Future<void> _showFeed(
     value: request,
     child: const MaterialApp(home: CommunityPage()),
   ));
+}
+
+Future<void> _chooseOption(
+  WidgetTester tester,
+  String tooltip,
+  String label,
+) async {
+  final options = find.byTooltip(tooltip);
+  await tester.ensureVisible(options);
+  await tester.tap(options);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -533,7 +549,8 @@ void main() {
 
     expect(find.text('Belum ada postingan Community.'), findsOneWidget);
     expect(find.text('Milikku'), findsNothing);
-    expect(find.text('Tulis Food Hack'), findsOneWidget);
+    expect(find.text('Masuk untuk berbagi'), findsOneWidget);
+    expect(find.text('Tulis Food Hack'), findsNothing);
     expect(find.text('Tulis ulasan'), findsNothing);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
@@ -553,6 +570,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Belum ada ulasan terverifikasi.'), findsOneWidget);
     expect(request.urls.last.queryParameters['post_type'], 'review');
+  });
+
+  testWidgets('Ulasan yang belum terkonfirmasi mengharuskan muat ulang pesanan',
+      (tester) async {
+    var loads = 0;
+    var submissions = 0;
+    final request = _FeedRequest(
+      (url) async => url.path == '/api/community/reviewable-orders/'
+          ? {
+              'results': [
+                if (++loads == 1)
+                  {
+                    'id': 'a1b2c3d4-0000-4000-8000-000000000001',
+                    'food_name': 'Roti isi',
+                    'merchant_name': 'Dapur Kita',
+                    'pickup_date': '2026-11-28',
+                    'total_price': '20000.00',
+                  },
+              ],
+            }
+          : _page([]),
+      publish: (_, __) async {
+        submissions++;
+        return <String, dynamic>{};
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tulis ulasan'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Rotinya masih hangat.');
+    await tester.tap(find.byTooltip('4 bintang'));
+    final submit = find.widgetWithText(FilledButton, 'Terbitkan ulasan');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('5 bintang'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(submissions, 1);
+    expect(find.text('Rotinya masih hangat.'), findsOneWidget);
+    await tester.tap(find.text('Muat ulang pesanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada pesanan selesai yang bisa diulas.'),
+        findsOneWidget);
+    expect(submissions, 1);
   });
 
   testWidgets('Coba lagi memulihkan feed setelah jaringan gagal',
@@ -596,7 +660,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    final signIn = find.text('Tulis Food Hack');
+    final signIn = find.text('Masuk untuk berbagi');
     await tester.ensureVisible(signIn);
     await tester.tap(signIn);
     await tester.pumpAndSettle();
@@ -731,8 +795,7 @@ void main() {
     expect(find.byType(FoodHackDetailPage), findsOneWidget);
     expect(find.text('Judul dari detail'), findsOneWidget);
     expect(find.text('Isi terbaru dari Django.'), findsOneWidget);
-    expect(find.text('Edit Food Hack'), findsNothing);
-    expect(find.text('Hapus Food Hack'), findsNothing);
+    expect(find.byTooltip('Opsi Food Hack'), findsNothing);
     expect(find.textContaining('7 suka'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '7 suka'), findsOneWidget);
     expect(find.text('2 komentar'), findsOneWidget);
@@ -901,8 +964,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(title));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit Food Hack'));
-    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsNothing);
+    await _chooseOption(tester, 'Opsi Food Hack', 'Edit');
 
     final fields = find.byType(TextFormField);
     expect(tester.widget<TextFormField>(fields.first).controller?.text, title);
@@ -953,24 +1016,21 @@ void main() {
     await tester.tap(find.text('Simpan roti'));
     await tester.pumpAndSettle();
 
-    final delete = find.text('Hapus Food Hack');
+    expect(find.text('Hapus'), findsNothing);
     final confirm = find.widgetWithText(FilledButton, 'Hapus');
-    await tester.tap(delete);
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi Food Hack', 'Hapus');
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(attempts, 0);
     expect(find.text('Simpan roti'), findsOneWidget);
 
-    await tester.tap(delete);
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi Food Hack', 'Hapus');
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(find.text('Gagal menghapus.'), findsOneWidget);
     expect(find.text('Simpan roti'), findsOneWidget);
 
-    await tester.tap(delete);
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi Food Hack', 'Hapus');
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(attempts, 2);
@@ -1076,8 +1136,10 @@ void main() {
         if (++loads == 1) throw Exception('Offline');
         return {
           'results': [
-            _comment(1, 'Tipsnya berguna.', likeCount: 4),
-            _comment(2, 'Terima kasih!', parentId: 1, parentAuthor: 'Nadia'),
+            _comment(1, 'Tipsnya berguna.',
+                author: 'Raka', authorIsMerchant: true, likeCount: 4),
+            _comment(2, 'Terima kasih!',
+                parentId: 1, parentAuthor: 'Raka', isPostAuthor: true),
           ],
           'can_comment': false,
         };
@@ -1087,15 +1149,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan roti'));
     await tester.pumpAndSettle();
+    expect(loads, 1);
     expect(find.text('Simpan roti'), findsOneWidget);
+    expect(find.text('Komentar'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('Komentar gagal dimuat.'), findsOneWidget);
     await tester.tap(find.text('Coba muat komentar lagi'));
     await tester.pumpAndSettle();
     expect(find.text('Tipsnya berguna.'), findsOneWidget);
-    expect(find.text('Membalas Nadia'), findsOneWidget);
+    expect(find.text('Membalas Raka'), findsOneWidget);
+    expect(find.text('Merchant'), findsOneWidget);
+    expect(find.text('Penulis Food Hack'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find
+            .ancestor(
+              of: find.text('Terima kasih!'),
+              matching: find.byType(Column),
+            )
+            .first,
+        matching: find.text('Penulis Food Hack'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Masuk untuk berkomentar'), findsOneWidget);
-    expect(find.text('Kirim komentar'), findsNothing);
+    expect(find.byTooltip('Kirim komentar'), findsNothing);
     expect(find.text('Balas'), findsNWidgets(2));
+    expect(find.byTooltip('Opsi komentar'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Hapus'), findsNothing);
     expect(find.text('4 suka'), findsOneWidget);
@@ -1144,7 +1224,7 @@ void main() {
     expect(find.text('Belum ada komentar.'), findsOneWidget);
 
     final input = find.byType(TextField);
-    final send = find.text('Kirim komentar');
+    final send = find.byTooltip('Kirim komentar');
     await tester.enterText(input, '   ');
     await tester.tap(send);
     await tester.pumpAndSettle();
@@ -1166,7 +1246,7 @@ void main() {
     await tester.tap(send);
     await tester.tap(send);
     await tester.pumpAndSettle();
-    expect(find.text('Mengirim…'), findsOneWidget);
+    expect(find.byTooltip('Mengirim…'), findsOneWidget);
     expect(submitted, ['Tipsnya berguna.', 'Tipsnya berguna.']);
     expect(find.text('0 komentar'), findsOneWidget);
 
@@ -1217,9 +1297,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final input = find.byType(TextField);
+    expect(find.text('Balas'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
     await tester.enterText(input, 'Draft belum dikirim.');
-    await tester.tap(find.text('Edit'));
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi komentar', 'Edit');
     expect(tester.widget<TextField>(input).controller?.text, 'Komentar awal.');
     await tester.tap(find.text('Batal edit'));
     await tester.pumpAndSettle();
@@ -1227,14 +1308,13 @@ void main() {
     expect(tester.widget<TextField>(input).controller?.text,
         'Draft belum dikirim.');
 
-    await tester.tap(find.text('Edit'));
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi komentar', 'Edit');
     await tester.enterText(input, 'Komentar baru.');
-    await tester.tap(find.text('Simpan komentar'));
+    await tester.tap(find.byTooltip('Simpan komentar'));
     await tester.pumpAndSettle();
     expect(find.text('Isi perlu diperbaiki.'), findsOneWidget);
     expect(tester.widget<TextField>(input).controller?.text, 'Komentar baru.');
-    await tester.tap(find.text('Simpan komentar'));
+    await tester.tap(find.byTooltip('Simpan komentar'));
     await tester.pumpAndSettle();
     expect(find.text('Komentar baru.'), findsOneWidget);
     expect(find.text('Komentar awal.'), findsNothing);
@@ -1283,26 +1363,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan roti'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, 'Hapus'), findsOneWidget);
-    final delete = find.widgetWithText(TextButton, 'Hapus');
+    expect(find.byTooltip('Opsi komentar'), findsOneWidget);
+    expect(find.text('Hapus'), findsNothing);
     final confirm = find.widgetWithText(FilledButton, 'Hapus');
 
-    await tester.tap(delete);
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi komentar', 'Hapus');
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(deletes, 0);
     expect(find.text('2 komentar'), findsOneWidget);
 
-    await tester.tap(delete);
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi komentar', 'Hapus');
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(find.text('Gagal menghapus komentar.'), findsOneWidget);
     expect(find.text('Komentar induk.'), findsOneWidget);
 
-    await tester.tap(delete);
-    await tester.pumpAndSettle();
+    await _chooseOption(tester, 'Opsi komentar', 'Hapus');
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(deletes, 2);
@@ -1354,7 +1431,7 @@ void main() {
 
     final input = find.byType(TextField);
     final reply = find.text('Balas');
-    final send = find.text('Kirim balasan');
+    final send = find.byTooltip('Kirim balasan');
     await tester.enterText(input, 'Draft utama.');
     tester.testTextInput.hide();
     await tester.ensureVisible(reply.first);
@@ -1533,6 +1610,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('6 suka'), findsNWidgets(2));
     expect(find.byIcon(Icons.favorite), findsOneWidget);
+  });
+
+  testWidgets(
+      'Detail dan komentar bergulir bersama, kolom tulis tetap di atas keyboard',
+      (tester) async {
+    final post = {..._foodHack('Simpan roti'), 'comment_count': 12};
+    final request = _FeedRequest(
+      (url) async => url.path.endsWith('/food-hacks/1/')
+          ? {...post, 'author_id': 1, 'can_edit': false}
+          : _page([post]),
+      comments: (_) async => {
+        'results': [for (var i = 1; i <= 12; i++) _comment(i, 'Tips $i')],
+        'can_comment': true,
+      },
+    )..loggedIn = true;
+    await _showFeed(tester, request, width: 320);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(320, 670);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    final composer = find.byType(TextField);
+    final inputPosition = tester.getBottomLeft(composer);
+    final list = find.ancestor(
+      of: find.text('Tips 1'),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(find.text('Simpan roti').hitTestable(), findsOneWidget);
+    await tester.drag(list, const Offset(0, -450));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Simpan roti').hitTestable(), findsNothing);
+    expect(
+        find.textContaining(RegExp(r'^Tips \d+$')).hitTestable(), findsWidgets);
+    expect(tester.getBottomLeft(composer), inputPosition);
+    expect(inputPosition.dy, lessThan(tester.view.physicalSize.height - 220));
+    expect(composer.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Pindah tab mereset filter dan urutan khusus', (tester) async {

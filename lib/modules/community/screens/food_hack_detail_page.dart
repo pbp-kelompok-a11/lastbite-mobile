@@ -7,6 +7,8 @@ import '../../../widgets/app_drawer.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_app_bar.dart';
+import '../widgets/community_badge.dart';
+import '../widgets/community_edit_delete_menu.dart';
 import '../widgets/community_styles.dart';
 import '../widgets/food_hack_comments_section.dart';
 import 'food_hack_form_page.dart';
@@ -28,12 +30,12 @@ class FoodHackDetailPage extends StatefulWidget {
 }
 
 class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
-  final _commentsKey = GlobalKey();
+  final _commentsAnchor = GlobalKey();
   late final CommunityApi _api;
   late Future<FoodHackDetail> _detail;
   bool _isDeleting = false;
   bool _isTogglingUpvote = false;
-  late bool _showComments = widget.showCommentsOnOpen;
+  late bool _scrollToCommentsAfterLoad = widget.showCommentsOnOpen;
   ({bool hasUpvoted, int upvoteCount})? _upvote;
   int? _commentCount;
 
@@ -61,10 +63,10 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   }
 
   void _scrollToComments() {
-    final context = _commentsKey.currentContext;
-    if (context != null) {
+    final anchor = _commentsAnchor.currentContext;
+    if (anchor != null) {
       Scrollable.ensureVisible(
-        context,
+        anchor,
         duration: const Duration(milliseconds: 220),
       );
     }
@@ -87,8 +89,21 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     } on FoodHackMutationFailure catch (error) {
       if (mounted) _showMessage(error.message ?? 'Suka gagal diperbarui.');
     } catch (_) {
-      if (mounted) {
-        _showMessage('Suka belum bisa dikonfirmasi.');
+      if (!mounted) return;
+      try {
+        final post = (await _api.fetchFoodHackDetail(widget.postId)).post;
+        if (!mounted) return;
+        setState(() => _upvote = (
+              hasUpvoted: post.hasUpvoted,
+              upvoteCount: post.upvoteCount,
+            ));
+        widget.onChanged?.call();
+      } on FoodHackNotFound {
+        if (!mounted) return;
+        widget.onChanged?.call();
+        await _retry();
+      } catch (_) {
+        if (mounted) _showMessage('Suka belum bisa dikonfirmasi.');
       }
     } finally {
       if (mounted) setState(() => _isTogglingUpvote = false);
@@ -185,37 +200,39 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
               }
               final detail = snapshot.data;
               if (detail != null) {
-                if (_showComments) {
-                  _showComments = false;
+                if (_scrollToCommentsAfterLoad) {
+                  _scrollToCommentsAfterLoad = false;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) _scrollToComments();
                   });
                 }
                 final isGuest = !context.watch<CookieRequest>().loggedIn;
-                return _FoodHackContent(
-                  detail: detail,
-                  hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
-                  upvoteCount: _upvote?.upvoteCount ?? detail.post.upvoteCount,
-                  commentCount: _commentCount ?? detail.commentCount,
-                  onShowComments: _scrollToComments,
-                  comments: FoodHackCommentsSection(
-                    key: _commentsKey,
-                    postId: widget.postId,
-                    onCountChanged: (count) {
-                      if (_commentCount != count) {
-                        setState(() => _commentCount = count);
-                      }
-                    },
-                    onChanged: widget.onChanged,
-                    onSignIn: () => AuthService.openLogin(context),
+                return FoodHackCommentsSection(
+                  postId: widget.postId,
+                  postAuthor: detail.post.author,
+                  commentsAnchor: _commentsAnchor,
+                  onCountChanged: (count) {
+                    if (mounted && _commentCount != count) {
+                      setState(() => _commentCount = count);
+                    }
+                  },
+                  onChanged: widget.onChanged,
+                  onSignIn: () => AuthService.openLogin(context),
+                  postContent: _FoodHackContent(
+                    detail: detail,
+                    hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
+                    upvoteCount:
+                        _upvote?.upvoteCount ?? detail.post.upvoteCount,
+                    commentCount: _commentCount ?? detail.commentCount,
+                    onShowComments: _scrollToComments,
+                    onUpvote: isGuest
+                        ? () => AuthService.openLogin(context)
+                        : detail.canUpvote && !_isMutating
+                            ? _toggleUpvote
+                            : null,
+                    onEdit: _isMutating ? null : () => _edit(detail.post),
+                    onDelete: _isMutating ? null : _delete,
                   ),
-                  onUpvote: isGuest
-                      ? () => AuthService.openLogin(context)
-                      : detail.canUpvote && !_isMutating
-                          ? _toggleUpvote
-                          : null,
-                  onEdit: _isMutating ? null : () => _edit(detail.post),
-                  onDelete: _isMutating ? null : _delete,
                 );
               }
 
@@ -258,7 +275,6 @@ class _FoodHackContent extends StatelessWidget {
     required this.upvoteCount,
     required this.commentCount,
     required this.onShowComments,
-    required this.comments,
     required this.onUpvote,
     required this.onEdit,
     required this.onDelete,
@@ -268,8 +284,7 @@ class _FoodHackContent extends StatelessWidget {
   final bool hasUpvoted;
   final int upvoteCount;
   final int commentCount;
-  final VoidCallback onShowComments;
-  final Widget comments;
+  final VoidCallback? onShowComments;
   final VoidCallback? onUpvote;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -277,124 +292,108 @@ class _FoodHackContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final post = detail.post;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: SizedBox(
-        width: CommunityStyles.maxWidth,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: CommunityStyles.horizontalPadding,
-            vertical: 20,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
                 post.title,
                 style: CommunityStyles.heading
                     .copyWith(fontSize: 34, height: 1.15),
               ),
-              const SizedBox(height: 10),
-              Text(
-                '${post.author} · ${formatCommunityDate(post.createdAt)}',
-                style:
-                    CommunityStyles.body.copyWith(color: CommunityStyles.muted),
+            ),
+            if (detail.canEdit)
+              CommunityEditDeleteMenu(
+                tooltip: 'Opsi Food Hack',
+                onEdit: onEdit,
+                onDelete: onDelete,
               ),
-              const SizedBox(height: 10),
-              const SizedBox(
-                width: double.infinity,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: CommunityStyles.foodHack,
-                    borderRadius: CommunityStyles.cardRadius,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(14),
-                    child: Text(
-                      'Food Hack',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        color: CommunityStyles.ink,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '${post.author} · ${formatCommunityDate(post.createdAt)}',
+              style:
+                  CommunityStyles.body.copyWith(color: CommunityStyles.muted),
+            ),
+            if (post.authorIsMerchant)
+              const CommunityBadge('Merchant', color: CommunityStyles.pill),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const SizedBox(
+          width: double.infinity,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: CommunityStyles.foodHack,
+              borderRadius: CommunityStyles.cardRadius,
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Food Hack',
+                style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
+                  color: CommunityStyles.ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              if (post.content.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  post.content,
-                  style: CommunityStyles.body.copyWith(fontSize: 14),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Semantics(
-                    toggled: hasUpvoted,
-                    child: FilledButton.icon(
-                      onPressed: onUpvote,
-                      icon: Icon(
-                          hasUpvoted ? Icons.favorite : Icons.favorite_border,
-                          size: 14),
-                      label: Text('$upvoteCount suka'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: hasUpvoted
-                            ? CommunityStyles.ink
-                            : CommunityStyles.pill,
-                        foregroundColor:
-                            hasUpvoted ? Colors.white : CommunityStyles.ink,
-                        textStyle: CommunityStyles.body
-                            .copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onShowComments,
-                    style: TextButton.styleFrom(
-                      backgroundColor: CommunityStyles.pill,
-                      foregroundColor: CommunityStyles.ink,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      textStyle: CommunityStyles.body
-                          .copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    child: Text('$commentCount komentar'),
-                  ),
-                ],
-              ),
-              if (detail.canEdit) ...[
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit Food Hack'),
-                    ),
-                    TextButton.icon(
-                      onPressed: onDelete,
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Hapus Food Hack'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 18),
-              comments,
-            ],
+            ),
           ),
         ),
-      ),
+        if (post.content.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            post.content,
+            style: CommunityStyles.body.copyWith(fontSize: 14),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Semantics(
+              toggled: hasUpvoted,
+              child: FilledButton.icon(
+                onPressed: onUpvote,
+                icon: Icon(hasUpvoted ? Icons.favorite : Icons.favorite_border,
+                    size: 14),
+                label: Text('$upvoteCount suka'),
+                style: FilledButton.styleFrom(
+                  backgroundColor:
+                      hasUpvoted ? CommunityStyles.ink : CommunityStyles.pill,
+                  foregroundColor:
+                      hasUpvoted ? Colors.white : CommunityStyles.ink,
+                  textStyle: CommunityStyles.body
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: onShowComments,
+              style: TextButton.styleFrom(
+                backgroundColor: CommunityStyles.pill,
+                foregroundColor: CommunityStyles.ink,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                textStyle:
+                    CommunityStyles.body.copyWith(fontWeight: FontWeight.w600),
+              ),
+              child: Text('$commentCount komentar'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

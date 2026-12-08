@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/community_models.dart';
+import 'community_badge.dart';
 import 'community_styles.dart';
 
 /// Kartu untuk kedua jenis posting Community.
@@ -14,6 +15,7 @@ class CommunityPostCard extends StatelessWidget {
   })  : title = post.title,
         content = post.content,
         author = post.author,
+        authorIsMerchant = post.authorIsMerchant,
         createdAt = post.createdAt,
         merchantName = null,
         rating = null,
@@ -32,6 +34,7 @@ class CommunityPostCard extends StatelessWidget {
   })  : title = post.title,
         content = post.content,
         author = post.author,
+        authorIsMerchant = false,
         createdAt = post.createdAt,
         merchantName = post.merchantName,
         rating = post.rating,
@@ -45,6 +48,7 @@ class CommunityPostCard extends StatelessWidget {
   final String title;
   final String content;
   final String author;
+  final bool authorIsMerchant;
   final DateTime createdAt;
   final String? merchantName;
   final int? rating;
@@ -77,24 +81,20 @@ class CommunityPostCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: isReview
-                        ? CommunityStyles.review
-                        : CommunityStyles.foodHack,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    child: Text(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    CommunityBadge(
                       isReview ? '✓ Ulasan terverifikasi' : 'Food Hack',
-                      style: CommunityStyles.body.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      color: isReview
+                          ? CommunityStyles.review
+                          : CommunityStyles.foodHack,
                     ),
-                  ),
+                    if (authorIsMerchant)
+                      const CommunityBadge('Merchant',
+                          color: CommunityStyles.pill),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Semantics(
