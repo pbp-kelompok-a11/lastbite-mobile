@@ -282,11 +282,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.scrollUntilVisible(
-      find.text('Filter'),
-      -300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    // Kembali ke atas, lalu geser baris chip sampai chip Filter terlihat.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Filter'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
     expect(find.text('Filter Surprise Bag'), findsOneWidget);

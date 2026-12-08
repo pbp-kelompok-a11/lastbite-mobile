@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/app_navigator.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../merchant_store/screens/merchant_store_page.dart';
 import '../models/catalog_filters.dart';
 import '../models/surprise_bag.dart';
 import '../services/surprise_bag_api.dart';
+import '../widgets/bag_app_bar.dart';
 import '../widgets/bag_catalog_card.dart';
 import '../widgets/bag_status.dart';
 import '../widgets/bag_styles.dart';
 import '../widgets/catalog_filter_sheet.dart';
+import 'bag_detail_page.dart';
 
 /// Halaman utama modul: katalog Surprise Bag dengan pencarian, filter,
 /// urutan, paginasi, dan wishlist (khusus Customer).
@@ -238,14 +241,32 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
   }
 
   void _replaceBag(String id, SurpriseBag Function(SurpriseBag) update) {
+    if (!mounted) return;
     final index = _bags.indexWhere((bag) => bag.id == id);
     if (index == -1) return;
     setState(() => _bags[index] = update(_bags[index]));
   }
 
-  void _openStoreDirectory() {
+  void _openDetail(SurpriseBag bag) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const MerchantStorePage()),
+      MaterialPageRoute<void>(
+        builder: (_) => BagDetailPage(
+          bagId: bag.id,
+          initial: bag,
+          // Wishlist / stok yang berubah di detail ikut tampil di katalog.
+          onChanged: (updated) => _replaceBag(updated.id, (_) => updated),
+        ),
+      ),
+    );
+  }
+
+  /// Sama seperti menu "Toko" di bar bawah: direktori toko jadi halaman
+  /// utama (dengan bar bawah), tombol back kembali ke Beranda.
+  void _openStoreDirectory() {
+    AppNavigator.openPage(
+      Navigator.of(context),
+      id: 'merchant_store',
+      builder: (_) => const MerchantStorePage(),
     );
   }
 
@@ -273,7 +294,7 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
 
     return Scaffold(
       backgroundColor: BagStyles.cream,
-      appBar: _buildAppBar(context),
+      appBar: buildBagAppBar(context),
       drawer: const AppDrawer(currentId: 'surprise_bag'),
       body: SafeArea(
         top: false,
@@ -316,55 +337,6 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
           ),
         ),
       ),
-    );
-  }
-
-  AppBar _buildAppBar(BuildContext context) {
-    final buttonStyle = IconButton.styleFrom(
-      backgroundColor: BagStyles.pill,
-      foregroundColor: BagStyles.ink,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-    );
-    return AppBar(
-      backgroundColor: BagStyles.cream,
-      surfaceTintColor: Colors.transparent,
-      automaticallyImplyLeading: false,
-      titleSpacing: BagStyles.horizontalPadding,
-      title: Row(
-        children: [
-          if (Navigator.canPop(context)) ...[
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(Icons.arrow_back, size: 20),
-              style: buttonStyle,
-              onPressed: () => Navigator.maybePop(context),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Text(
-              'LastBite',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: BagStyles.body.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        Builder(
-          builder: (context) => IconButton(
-            tooltip: 'Menu akun dan modul',
-            icon: const Icon(Icons.person_outline, size: 21),
-            style: buttonStyle,
-            onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
-        ),
-        const SizedBox(width: BagStyles.horizontalPadding - 8),
-      ],
     );
   }
 
@@ -518,6 +490,7 @@ class _SurpriseBagPageState extends State<SurpriseBagPage> {
           return BagCatalogCard(
             key: ValueKey(bag.id),
             bag: bag,
+            onTap: () => _openDetail(bag),
             onToggleWishlist: isCustomer ? () => _toggleWishlist(bag) : null,
           );
         },
