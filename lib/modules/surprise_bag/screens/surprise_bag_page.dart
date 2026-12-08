@@ -16,17 +16,32 @@ import '../widgets/bag_status.dart';
 import '../widgets/bag_styles.dart';
 import '../widgets/catalog_filter_sheet.dart';
 import 'bag_detail_page.dart';
+import 'my_bags_page.dart';
 
-/// Halaman utama modul: katalog Surprise Bag dengan pencarian, filter,
-/// urutan, paginasi, dan wishlist (khusus Customer).
-class SurpriseBagPage extends StatefulWidget {
+/// Halaman utama modul (menu "Paket" / "My Bags" di bar bawah).
+/// Merchant mengelola paket miliknya; Guest dan Customer melihat katalog.
+class SurpriseBagPage extends StatelessWidget {
   const SurpriseBagPage({super.key});
 
   @override
-  State<SurpriseBagPage> createState() => _SurpriseBagPageState();
+  Widget build(BuildContext context) {
+    final request = context.watch<CookieRequest>();
+    final isMerchant =
+        request.loggedIn && request.jsonData['role'] == 'merchant';
+    return isMerchant ? const MyBagsPage() : const BagCatalogPage();
+  }
 }
 
-class _SurpriseBagPageState extends State<SurpriseBagPage> {
+/// Katalog Surprise Bag dengan pencarian, filter, urutan, paginasi,
+/// dan wishlist (khusus Customer).
+class BagCatalogPage extends StatefulWidget {
+  const BagCatalogPage({super.key});
+
+  @override
+  State<BagCatalogPage> createState() => _BagCatalogPageState();
+}
+
+class _BagCatalogPageState extends State<BagCatalogPage> {
   /// Opsi kategori jarang berubah, jadi disimpan selama aplikasi hidup
   /// (cache) agar tidak diminta ulang setiap halaman dibuka.
   static BagOptions? _cachedOptions;
