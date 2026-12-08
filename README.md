@@ -15,7 +15,7 @@ Merchant dapat menjual kelebihan makanan layak konsumsi tersebut dengan harga di
 
 ## 3. Daftar Modul dan Pembagian Kerja
 - Modul Surprise Bag (Gde Maharta Putra Wicaksana Ridjasa):
-  Mengelola inventaris paket makanan surplus harian. Merchant dapat membuat penawaran Surprise Bag, memperbarui stok, dan mengatur jam pickup. Pengguna dapat melihat katalog makanan yang tersedia, melakukan pencarian, dan memfilter berdasarkan kategori.
+  Mengelola inventaris paket makanan surplus harian. Merchant dapat membuat penawaran Surprise Bag (diskon 30–50%), mengedit harga diskon, stok, jam pickup, dan foto, menampilkan/menyembunyikan paket dari katalog, serta menghapus paket melalui halaman My Bags. Pengguna dapat melihat katalog makanan yang tersedia, melakukan pencarian, memfilter berdasarkan kategori dan harga, mengurutkan hasil, membuka detail paket, dan melanjutkan ke reservasi. Customer juga dapat menyimpan paket ke favorit (wishlist).
 
 - Modul Order (Salwa Alyani Naznin):
   Mengelola alur pemesanan Surprise Bag dari awal reservasi hingga selesai. Merchant dapat memperbarui status pesanan (Pending, Ready to Pickup, Completed) dan memverifikasi pengambilan makanan dengan kode pickup unik. Customer dapat memantau riwayat pesanan aktif dan membatalkan pesanan yang belum diproses.
@@ -45,7 +45,7 @@ Aplikasi mobile Flutter terhubung dengan situs web backend Django pada PWS melal
 | Modul | Endpoint |
 | --- | --- |
 | Autentikasi | `POST /api/auth/login/`, `POST /api/auth/register/`, `POST /api/auth/logout/`, `GET /api/auth/me/` |
-| Surprise Bag | `GET /api/surprise-bags/` |
+| Surprise Bag | `GET /api/surprise-bags/`, `GET /api/surprise-bags/catalog/`, `GET /api/surprise-bags/options/`, `GET /api/surprise-bags/<uuid>/`, `POST /api/surprise-bags/<uuid>/wishlist/`, `GET /api/surprise-bags/mine/`, `POST /api/surprise-bags/`, `POST /api/surprise-bags/<uuid>/edit/`, `POST /api/surprise-bags/<uuid>/stock/`, `POST /api/surprise-bags/<uuid>/toggle-active/`, `POST /api/surprise-bags/<uuid>/delete/` |
 | Order | `GET /api/orders/` |
 | Merchant Store | `GET /api/merchant-stores/` |
 | Community | `GET /api/community/food-hacks/`, `GET /api/community/reviews/` |
