@@ -5,11 +5,11 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/merchant_store.dart';
 import '../services/device_location.dart';
 import '../services/merchant_store_api.dart';
 import '../widgets/location_sheet.dart';
-import '../widgets/merchant_app_bar.dart';
 import '../widgets/merchant_status.dart';
 import '../widgets/merchant_styles.dart';
 import '../widgets/store_card.dart';
@@ -147,13 +147,14 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
 
     return Scaffold(
       backgroundColor: MerchantStyles.cream,
-      appBar: buildMerchantAppBar(context),
+      appBar: const AppHeader(title: 'Merchant Store'),
       drawer: const AppDrawer(currentId: 'merchant_store'),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
             child: FutureBuilder<List<MerchantStore>>(
               future: _stores,
               builder: (context, snapshot) {

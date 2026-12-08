@@ -8,7 +8,9 @@ import 'package:lastbite_mobile/modules/eco_impact/screens/eco_impact_page.dart'
 import 'package:lastbite_mobile/modules/merchant_store/screens/merchant_store_page.dart';
 import 'package:lastbite_mobile/modules/order/screens/order_page.dart';
 import 'package:lastbite_mobile/modules/surprise_bag/screens/surprise_bag_page.dart';
+import 'package:lastbite_mobile/widgets/app_bottom_nav.dart';
 import 'package:lastbite_mobile/widgets/app_drawer.dart';
+import 'package:lastbite_mobile/widgets/app_header.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -57,8 +59,11 @@ void main() {
     ];
 
     for (var i = 0; i < appModules.length; i++) {
-      final scaffold = tester.state<ScaffoldState>(find.byType(Scaffold).last);
-      scaffold.openDrawer();
+      if (i == 0) {
+        tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+      } else {
+        await tester.tap(find.byTooltip('Menu akun dan modul'));
+      }
       await tester.pumpAndSettle();
       final menu = find.descendant(
         of: find.byType(AppDrawer),
@@ -69,16 +74,58 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(pageTypes[i]), findsOneWidget);
-      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(AppHeader), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
 
-    tester.state<ScaffoldState>(find.byType(Scaffold).last).openDrawer();
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Beranda'));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.byType(EcoImpactPage), findsNothing);
+  });
+
+  testWidgets('Navbar Customer membuka dan menyorot tab kelima modul',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(Provider<CookieRequest>(
+      create: (_) => _EmptyFeedRequest()
+        ..loggedIn = true
+        ..jsonData = {'username': 'tester', 'role': 'customer'},
+      child: const MaterialApp(home: HomePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    final navbar = find.byType(AppBottomNav);
+    for (final (label, id) in [
+      ('Paket', 'surprise_bag'),
+      ('Toko', 'merchant_store'),
+      ('Pesanan', 'order'),
+      ('Komunitas', 'community'),
+      ('Dampak', 'eco_impact'),
+    ]) {
+      final tab = find.descendant(of: navbar, matching: find.text(label));
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<AppBottomNav>(navbar).currentId, id);
+      expect(find.byType(AppHeader), findsOneWidget);
+      expect(find.byTooltip('Kembali'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: tab,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.selected == true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   for (final module in appModules) {
@@ -108,7 +155,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.binding.handlePopRoute();
+      final back = find.descendant(
+        of: find.byType(AppHeader),
+        matching: find.byIcon(Icons.arrow_back),
+      );
+      await tester.tap(back);
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
     });

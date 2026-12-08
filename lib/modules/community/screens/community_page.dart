@@ -6,10 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../../../auth/services/auth_service.dart';
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/community_feed.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
-import '../widgets/community_app_bar.dart';
 import '../widgets/community_bottom_action.dart';
 import '../widgets/community_feed_controls.dart';
 import '../widgets/community_post_card.dart';
@@ -205,7 +205,7 @@ class _CommunityPageState extends State<CommunityPage> {
     final canOpenFoodHackForm = isGuest || isCustomer || isMerchant;
     return Scaffold(
       backgroundColor: CommunityStyles.cream,
-      appBar: buildCommunityAppBar(context),
+      appBar: const AppHeader(title: 'Community'),
       drawer: const AppDrawer(currentId: 'community'),
       bottomNavigationBar: canOpenFoodHackForm
           ? CommunityBottomAction(

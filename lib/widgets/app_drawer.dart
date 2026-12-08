@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../auth/screens/account_page.dart';
 import '../auth/services/auth_service.dart';
 import '../core/app_navigator.dart';
 import '../modules/app_module.dart';
@@ -29,8 +30,9 @@ class AppDrawer extends StatelessWidget {
   }
 
   void _logout(BuildContext context) {
+    final pageContext = Scaffold.of(context).context;
     Navigator.of(context).pop(); // tutup drawer
-    AuthService.logout(context);
+    AccountPage.confirmLogout(pageContext);
   }
 
   void _login(BuildContext context) {
@@ -54,7 +56,7 @@ class AppDrawer extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: _AccountCard(request: request),
             ),
-                        Expanded(
+            Expanded(
               // SingleChildScrollView (bukan ListView) supaya semua menu
               // selalu dibangun, walau panel pendek karena ada bar bawah.
               child: SingleChildScrollView(
@@ -67,6 +69,15 @@ class AppDrawer extends StatelessWidget {
                       title: 'Beranda',
                       selected: currentId == AppNavigator.homeId,
                       onTap: () => _openHome(context),
+                    ),
+                    _DrawerTile(
+                      icon: Icons.person_outline,
+                      title: 'Pengaturan akun',
+                      onTap: () {
+                        final pageContext = Scaffold.of(context).context;
+                        Navigator.of(context).pop();
+                        AccountPage.open(pageContext);
+                      },
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
@@ -99,9 +110,8 @@ class AppDrawer extends StatelessWidget {
                 icon: request.loggedIn ? Icons.logout : Icons.login,
                 title: request.loggedIn ? 'Logout' : 'Masuk',
                 danger: request.loggedIn,
-                onTap: () => request.loggedIn
-                    ? _logout(context)
-                    : _login(context),
+                onTap: () =>
+                    request.loggedIn ? _logout(context) : _login(context),
               ),
             ),
           ],

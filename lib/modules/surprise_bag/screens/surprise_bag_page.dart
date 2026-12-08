@@ -6,11 +6,11 @@ import 'package:provider/provider.dart';
 
 import '../../../core/app_navigator.dart';
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../../merchant_store/screens/merchant_store_page.dart';
 import '../models/catalog_filters.dart';
 import '../models/surprise_bag.dart';
 import '../services/surprise_bag_api.dart';
-import '../widgets/bag_app_bar.dart';
 import '../widgets/bag_catalog_card.dart';
 import '../widgets/bag_status.dart';
 import '../widgets/bag_styles.dart';
@@ -309,7 +309,7 @@ class _BagCatalogPageState extends State<BagCatalogPage> {
 
     return Scaffold(
       backgroundColor: BagStyles.cream,
-      appBar: buildBagAppBar(context),
+      appBar: const AppHeader(title: 'Surprise Bag'),
       drawer: const AppDrawer(currentId: 'surprise_bag'),
       body: SafeArea(
         top: false,

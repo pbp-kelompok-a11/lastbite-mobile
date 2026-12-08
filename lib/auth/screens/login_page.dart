@@ -1,214 +1,140 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api_config.dart';
-import '../../core/app_theme.dart';
 import '../../home/screens/home_page.dart';
+import '../services/auth_service.dart';
+import '../widgets/account_ui.dart';
+import 'password_reset_page.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.onAuthenticated, this.registration});
+  final VoidCallback? onAuthenticated;
+  final RegistrationResult? registration;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
-  bool _isLoading = false;
+  final _form = GlobalKey<FormState>();
+  late final _username =
+      TextEditingController(text: widget.registration?.username);
+  final _password = TextEditingController();
+  late AccountRole? _role = widget.registration?.role;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
-    _usernameController.dispose();
-    _passwordController.dispose();
+    _username.dispose();
+    _password.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     final request = context.read<CookieRequest>();
-    setState(() => _isLoading = true);
-
-    dynamic response;
-    String? connectionError;
     try {
-      response = await request.login(ApiConfig.loginUrl, {
-        'username': _usernameController.text.trim(),
-        'password': _passwordController.text,
-      });
-    } catch (_) {
-      connectionError =
-          'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}). '
-          'Pastikan server Django menyala dan URL-nya benar.';
-    }
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (connectionError != null) {
-      _showError(connectionError);
-      return;
-    }
-
-    if (request.loggedIn) {
-      final username = response['username'] ?? '';
+      final response = await AuthService.signIn(
+          request, _username.text.trim(), _password.text);
+      if (!mounted) return;
+      if (!request.loggedIn) {
+        setState(() => _error = response is Map
+            ? response['message']?.toString() ?? 'Login gagal.'
+            : 'Login gagal.');
+        return;
+      }
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const HomePage()),
-        (route) => false,
-      );
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Selamat datang, $username!')),
+      final onAuthenticated = widget.onAuthenticated;
+      if (onAuthenticated != null) {
+        onAuthenticated();
+      } else {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const HomePage()),
+          (route) => false,
         );
-    } else {
-      _showError(
-        response is Map && response['message'] != null
-            ? response['message'].toString()
-            : 'Login gagal.',
-      );
+      }
+      messenger.showSnackBar(SnackBar(
+          content: Text('Selamat datang, ${AuthService.username(request)}!')));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+            'Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _showError(String message) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Login gagal'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
+  Future<void> _register() async {
+    final result = await Navigator.of(context).push<RegistrationResult>(
+      MaterialPageRoute(builder: (_) => const RegisterPage()),
     );
+    if (!mounted || result == null) return;
+    setState(() {
+      _role = result.role;
+      _username.text = result.username;
+      _password.clear();
+      _error = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Akun berhasil dibuat. Silakan masuk.')));
+  }
+
+  Future<void> _reset() async {
+    final resetUsername = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+          builder: (_) =>
+              PasswordResetPage(initialUsername: _username.text.trim())),
+    );
+    if (!mounted || resetUsername == null) return;
+    _username.text = resetUsername;
+    _password.clear();
+    setState(() => _error = null);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Kata sandi berhasil diperbarui. Silakan masuk.')));
   }
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(Icons.restaurant,
-                        size: 64, color: colorScheme.primary),
-                    const SizedBox(height: 12),
-                    Text(
-                      'LastBite',
-                      style: textTheme.headlineMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Masuk ke akunmu',
-                      style: textTheme.bodyMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 32),
-                    TextFormField(
-                      controller: _usernameController,
-                      decoration: AppTheme.input(
-                        label: 'Username',
-                        icon: Icons.person_outline,
-                      ),
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                              ? 'Username wajib diisi'
-                              : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      decoration: AppTheme.input(
-                        label: 'Password',
-                        icon: Icons.lock_outline,
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword
-                              ? 'Tampilkan password'
-                              : 'Sembunyikan password',
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
-                        ),
-                      ),
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.password],
-                      onFieldSubmitted: (_) {
-                        if (!_isLoading) _submit();
-                      },
-                      validator: (value) => (value == null || value.isEmpty)
-                          ? 'Password wajib diisi'
-                          : null,
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _isLoading ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Masuk'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _isLoading
-                          ? null
-                          : () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const RegisterPage(),
-                                ),
-                              ),
-                      child: const Text('Belum punya akun? Daftar'),
-                    ),
-                    if (kDebugMode) ...[
-                      const SizedBox(height: 24),
-                      Text(
-                        'Server: ${ApiConfig.baseUrl}',
-                        style: textTheme.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) => AutofillGroup(
+        child: Form(
+          key: _form,
+          child: AccountScaffold(
+            title: 'Selamat datang kembali',
+            subtitle: _role == null
+                ? 'Masuk untuk mulai menyelamatkan makanan.'
+                : 'Masuk dengan akun ${_role!.label}.',
+            busy: _busy,
+            action: AccountButton('Masuk', onPressed: _submit, busy: _busy),
+            children: [
+              AccountField(
+                  label: 'Username',
+                  controller: _username,
+                  enabled: !_busy,
+                  autofillHints: const [AutofillHints.username]),
+              AccountField(
+                  label: 'Kata sandi',
+                  controller: _password,
+                  password: true,
+                  enabled: !_busy,
+                  autofillHints: const [AutofillHints.password]),
+              if (_error case final error?)
+                Text(error,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              AccountLink('Lupa kata sandi?', onTap: _busy ? null : _reset),
+              const Divider(color: AccountStyle.line),
+              AccountLink('Belum punya akun? Daftar',
+                  onTap: _busy ? null : _register),
+            ],
           ),
         ),
-      ),
-    );
-  }
+      );
 }

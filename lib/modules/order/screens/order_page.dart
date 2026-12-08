@@ -186,7 +186,12 @@ class _OrderListState extends State<_OrderList> {
                 Text(orderError(snapshot.error!), style: orderBody),
                 TextButton(
                     style: TextButton.styleFrom(
-                        foregroundColor: orderGreen, textStyle: orderBody),
+                      foregroundColor: orderGreen,
+                      textStyle: Theme.of(context)
+                          .textTheme
+                          .labelLarge
+                          ?.merge(orderBody),
+                    ),
                     onPressed: _refresh,
                     child: const Text('Muat ulang pesanan')),
               ],

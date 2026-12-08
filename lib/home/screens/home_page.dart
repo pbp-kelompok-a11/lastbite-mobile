@@ -14,6 +14,7 @@ import '../../modules/merchant_store/widgets/store_card.dart';
 import '../../modules/module_registry.dart';
 import '../../widgets/app_bottom_nav.dart';
 import '../../widgets/app_drawer.dart';
+import '../../widgets/app_header.dart';
 import '../models/featured_bag.dart';
 import '../services/home_api.dart';
 import '../widgets/featured_bag_card.dart';
@@ -22,7 +23,7 @@ import '../widgets/home_hero.dart';
 /// Peran pengguna yang menentukan isi Beranda.
 enum _HomeRole { guest, customer, merchant }
 
-/// Beranda LastBite sesuai Figma: berbeda untuk Guest, Customer, dan Merchant.
+/// Beranda LastBite dengan tata letak bersama untuk akun yang sudah masuk.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -31,13 +32,12 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
   late final HomeApi _api;
 
   /// Peran yang datanya sudah dimuat, supaya data dimuat ulang
   /// jika peran berubah (misalnya setelah login atau logout).
   _HomeRole? _loadedRole;
-  Future<List<FeaturedBag>>? _bags;
+  late Future<List<FeaturedBag>> _bags;
   Future<MerchantHomeSummary>? _summary;
 
   @override
@@ -57,37 +57,26 @@ class _HomePageState extends State<HomePage> {
   void _ensureLoaded(_HomeRole role) {
     if (_loadedRole == role) return;
     _loadedRole = role;
-    if (role == _HomeRole.merchant) {
-      _summary = _api.fetchMerchantSummary()..ignore();
-      _bags = null;
-    } else {
-      _bags = _api.fetchFeaturedBags()..ignore();
-      _summary = null;
-    }
-    // ..ignore() menandai error sudah ditangani. Tanpa ini, jika bagian
-    // paket belum terlihat di layar (FutureBuilder belum dibangun),
-    // error dianggap tidak tertangani. FutureBuilder tetap menerima error-nya.
+    _loadData(role);
+  }
+
+  void _loadData(_HomeRole role) {
+    // FutureBuilder menampilkan error walau bagian ini baru dibangun saat digulir.
+    _bags = _api.fetchFeaturedBags()..ignore();
+    _summary = role == _HomeRole.merchant
+        ? (_api.fetchMerchantSummary()..ignore())
+        : null;
   }
 
   Future<void> _reload() async {
     final role = _loadedRole;
     if (role == null) return;
-    final Future<Object?> pending;
-    if (role == _HomeRole.merchant) {
-      final summary = _api.fetchMerchantSummary();
-      setState(() {
-        _summary = summary;
-      });
-      pending = summary;
-    } else {
-      final bags = _api.fetchFeaturedBags();
-      setState(() {
-        _bags = bags;
-      });
-      pending = bags;
-    }
+    setState(() => _loadData(role));
     try {
-      await pending;
+      await Future.wait<Object?>([
+        _bags,
+        if (_summary case final summary?) summary,
+      ]);
     } catch (_) {
       // Kegagalan ditampilkan oleh FutureBuilder dari Future yang sama.
     }
@@ -118,15 +107,6 @@ class _HomePageState extends State<HomePage> {
     if (mounted) await _reload();
   }
 
-  void _openAccount() {
-    final request = context.read<CookieRequest>();
-    if (request.loggedIn) {
-      _scaffoldKey.currentState?.openDrawer();
-    } else {
-      AuthService.openLogin(context);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
@@ -134,32 +114,10 @@ class _HomePageState extends State<HomePage> {
     _ensureLoaded(role);
 
     return Scaffold(
-      key: _scaffoldKey,
       backgroundColor: MerchantStyles.cream,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: MerchantStyles.cream,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: MerchantStyles.horizontalPadding,
-        title: const _LastBiteLogo(),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(
-              right: MerchantStyles.horizontalPadding - 4,
-            ),
-            child: IconButton(
-              tooltip: request.loggedIn ? 'Akun' : 'Masuk',
-              onPressed: _openAccount,
-              style: IconButton.styleFrom(
-                backgroundColor: MerchantStyles.pill,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.person_outline, color: MerchantStyles.ink),
-            ),
-          ),
-        ],
+      appBar: const AppHeader(
+        title: 'LastBite',
+        leading: _LastBiteLogo(),
       ),
       drawer: const AppDrawer(currentId: AppNavigator.homeId),
       bottomNavigationBar: const AppBottomNav(currentId: AppNavigator.homeId),
@@ -167,7 +125,8 @@ class _HomePageState extends State<HomePage> {
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
+            constraints:
+                const BoxConstraints(maxWidth: MerchantStyles.maxWidth),
             child: RefreshIndicator(
               color: MerchantStyles.ink,
               onRefresh: _reload,
@@ -179,13 +138,12 @@ class _HomePageState extends State<HomePage> {
                   MerchantStyles.horizontalPadding,
                   24,
                 ),
-                children: switch (role) {
-                  _HomeRole.guest => _guestContent(),
-                  _HomeRole.customer =>
-                    _customerContent(AuthService.username(request)),
-                  _HomeRole.merchant =>
-                    _merchantContent(AuthService.username(request)),
-                },
+                children: request.loggedIn
+                    ? _signedInContent(
+                        AuthService.displayName(request),
+                        isMerchant: role == _HomeRole.merchant,
+                      )
+                    : _guestContent(),
               ),
             ),
           ),
@@ -237,13 +195,13 @@ class _HomePageState extends State<HomePage> {
     ];
   }
 
-  // ---------------- Customer ----------------
-
-  List<Widget> _customerContent(String name) {
+  List<Widget> _signedInContent(String name, {required bool isMerchant}) {
     return [
       HomeHero(
         title: '${homeGreeting(DateTime.now())},\n$name.',
-        subtitle: 'Paket dari sekitar Depok siap kamu selamatkan hari ini.',
+        subtitle: isMerchant
+            ? 'Pantau tokomu dan siapkan paket surplus hari ini.'
+            : 'Paket dari sekitar Depok siap kamu selamatkan hari ini.',
       ),
       const SizedBox(height: 12),
       Wrap(
@@ -255,11 +213,15 @@ class _HomePageState extends State<HomePage> {
             selected: true,
             onTap: () => _openModule('merchant_store'),
           ),
-          MerchantPill(label: 'Wishlist', onTap: _openWishlist),
+          if (isMerchant)
+            MerchantPill(label: 'Kelola toko', onTap: _openManageStore)
+          else
+            MerchantPill(label: 'Wishlist', onTap: _openWishlist),
         ],
       ),
       const SizedBox(height: 8),
       ..._featuredSection(),
+      if (isMerchant) ..._merchantSection(),
     ];
   }
 
@@ -307,10 +269,14 @@ class _HomePageState extends State<HomePage> {
     ];
   }
 
-  // ---------------- Merchant ----------------
-
-  List<Widget> _merchantContent(String name) {
+  List<Widget> _merchantSection() {
     return [
+      const SizedBox(height: 16),
+      Text(
+        'Ringkasan toko',
+        style: MerchantStyles.heading.copyWith(fontSize: 26),
+      ),
+      const SizedBox(height: 12),
       FutureBuilder<MerchantHomeSummary>(
         future: _summary,
         builder: (context, snapshot) {
@@ -327,14 +293,11 @@ class _HomePageState extends State<HomePage> {
               onRetry: _reload,
             );
           }
-          return _MerchantDashboard(
+          return _MerchantSummary(
             summary: summary,
-            username: name,
             onOpenOrders: () => _openModule('order'),
             onOpenBags: () => _openModule('surprise_bag'),
             onOpenStore: _openManageStore,
-            onOpenCommunity: () => _openModule('community'),
-            onOpenAccount: _openAccount,
           );
         },
       ),
@@ -348,25 +311,19 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// Isi Beranda Merchant: nama toko, status buka, dan pintasan pekerjaan.
-class _MerchantDashboard extends StatelessWidget {
-  const _MerchantDashboard({
+/// Ringkasan operasional yang tampil setelah paket pilihan.
+class _MerchantSummary extends StatelessWidget {
+  const _MerchantSummary({
     required this.summary,
-    required this.username,
     required this.onOpenOrders,
     required this.onOpenBags,
     required this.onOpenStore,
-    required this.onOpenCommunity,
-    required this.onOpenAccount,
   });
 
   final MerchantHomeSummary summary;
-  final String username;
   final VoidCallback onOpenOrders;
   final VoidCallback onOpenBags;
   final VoidCallback onOpenStore;
-  final VoidCallback onOpenCommunity;
-  final VoidCallback onOpenAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -381,19 +338,6 @@ class _MerchantDashboard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 8),
-        Text(
-          store == null ? 'Halo, $username' : 'Kelola ${store.name}',
-          style: MerchantStyles.heading.copyWith(fontSize: 34, height: 1.1),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          store == null
-              ? 'Buat profil toko supaya tokomu muncul di direktori.'
-              : 'Pantau pesanan hari ini dan siapkan paket berikutnya.',
-          style: MerchantStyles.body.copyWith(color: MerchantStyles.muted),
-        ),
-        const SizedBox(height: 14),
         Material(
           color: MerchantStyles.pill,
           borderRadius: MerchantStyles.cardRadius,
@@ -441,24 +385,6 @@ class _MerchantDashboard extends StatelessWidget {
               : '${store.bagCount} paket aktif',
           onTap: onOpenBags,
         ),
-        MerchantActionTile(
-          icon: Icons.storefront_outlined,
-          title: 'Kelola toko',
-          subtitle: 'Alamat, jam buka, dan foto',
-          onTap: onOpenStore,
-        ),
-        MerchantActionTile(
-          icon: Icons.forum_outlined,
-          title: 'Community',
-          subtitle: 'Baca Food Hack dan ulasan toko',
-          onTap: onOpenCommunity,
-        ),
-        MerchantActionTile(
-          icon: Icons.person_outline,
-          title: 'Akun Merchant',
-          subtitle: 'Pengaturan profil',
-          onTap: onOpenAccount,
-        ),
       ],
     );
   }
@@ -470,39 +396,14 @@ class _LastBiteLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: MerchantStyles.action,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.eco_outlined, size: 20, color: Colors.white),
-        ),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text.rich(
-            const TextSpan(
-              children: [
-                TextSpan(text: 'Last'),
-                TextSpan(
-                  text: 'Bite',
-                  style: TextStyle(color: MerchantStyles.action),
-                ),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: MerchantStyles.body.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: MerchantStyles.action,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Icon(Icons.eco_outlined, size: 20, color: Colors.white),
     );
   }
 }

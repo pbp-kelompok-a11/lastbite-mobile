@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../widgets/app_header.dart';
 import '../models/impact_log.dart';
 import '../services/eco_impact_service.dart';
 import '../widgets/eco_delete_bottom_sheet.dart';
@@ -70,9 +71,10 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
         ? '${_log.formattedDate} · ${_log.storeName}'
         : '${_log.formattedDate} · Dicatat manual';
 
-    final String shortOrderCode = _log.orderId != null && _log.orderId!.length >= 8
-        ? '#LB-${_log.orderId!.substring(0, 4).toUpperCase()} · '
-        : '';
+    final String shortOrderCode =
+        _log.orderId != null && _log.orderId!.length >= 8
+            ? '#LB-${_log.orderId!.substring(0, 4).toUpperCase()} · '
+            : '';
 
     final String sourceSubtitle = _log.isOrder
         ? '$shortOrderCode${_log.quantity} paket'
@@ -87,33 +89,10 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
       },
       child: Scaffold(
         backgroundColor: EcoImpactTheme.pageBackground,
-        appBar: AppBar(
-          backgroundColor: EcoImpactTheme.pageBackground,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          leading: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_rounded,
-              color: EcoImpactTheme.textPrimary,
-            ),
-            onPressed: () => Navigator.pop(context, _hasModified),
-          ),
-          title: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: EcoImpactTheme.softGreen,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'Eco Impact',
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: EcoImpactTheme.primaryGreen,
-              ),
-            ),
-          ),
+        appBar: AppHeader(
+          title: 'Eco Impact',
+          showAccount: false,
+          onBack: () => Navigator.pop(context, _hasModified),
         ),
         body: SafeArea(
           child: ListView(
@@ -174,7 +153,8 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
                       Expanded(
                         child: Text(
                           'Catatan otomatis mengikuti pesanan yang telah selesai dan tidak dapat diubah.',
-                          style: EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
+                          style:
+                              EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
                         ),
                       ),
                     ],
@@ -188,21 +168,23 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
                         height: 46,
                         child: FilledButton(
                           onPressed: _isDeleting
-                            ? null
-                            : () async {
-                                final updated = await Navigator.push<ImpactLog>(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => EcoLogFormPage(existingLog: _log),
-                                ),
-                                );
-                                if (updated != null && mounted) {
-                                setState(() {
-                                    _log = updated;
-                                    _hasModified = true;
-                                });
-                                }
-                            },
+                              ? null
+                              : () async {
+                                  final updated =
+                                      await Navigator.push<ImpactLog>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          EcoLogFormPage(existingLog: _log),
+                                    ),
+                                  );
+                                  if (updated != null && mounted) {
+                                    setState(() {
+                                      _log = updated;
+                                      _hasModified = true;
+                                    });
+                                  }
+                                },
                           style: FilledButton.styleFrom(
                             backgroundColor: EcoImpactTheme.primaryGreen,
                             shape: RoundedRectangleBorder(

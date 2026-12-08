@@ -4,6 +4,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
+import '../../../widgets/app_header.dart';
 import '../models/impact_summary.dart';
 import '../services/eco_impact_service.dart';
 import '../widgets/eco_impact_theme.dart';
@@ -68,7 +69,8 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Tidak dapat terhubung ke server. Periksa koneksi Anda.';
+        _errorMessage =
+            'Tidak dapat terhubung ke server. Periksa koneksi Anda.';
         _isLoading = false;
       });
     }
@@ -113,35 +115,15 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: EcoImpactTheme.pageBackground,
-      appBar: AppBar(
-        backgroundColor: EcoImpactTheme.pageBackground,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: EcoImpactTheme.softGreen,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Text(
-            'Eco Impact',
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: EcoImpactTheme.primaryGreen,
-            ),
-          ),
-        ),
+      appBar: AppHeader(
+        title: 'Eco Impact',
         actions: [
           if (_summary != null)
             IconButton(
               onPressed: _shareAchievement,
               tooltip: 'Bagikan pencapaian',
-              icon: const Icon(
-                Icons.share_outlined,
-                color: EcoImpactTheme.primaryGreen,
-              ),
+              icon: const Icon(Icons.share_outlined,
+                  color: EcoImpactTheme.primaryGreen),
             ),
         ],
       ),
@@ -189,7 +171,8 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                     final changed = await Navigator.push<bool>(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => EcoHistoryPage(initialPeriod: _selectedPeriod),
+                        builder: (_) =>
+                            EcoHistoryPage(initialPeriod: _selectedPeriod),
                       ),
                     );
                     if (changed == true && mounted) {

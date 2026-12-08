@@ -31,7 +31,8 @@ class _SessionRequest extends CookieRequest {
   Future<void> persist(String cookies) async {}
 
   @override
-  Future<dynamic> logout(String url) async => {'message': 'Logout berhasil!'};
+  Future<dynamic> logout(String url) async =>
+      {'status': true, 'message': 'Logout berhasil!'};
 }
 
 /// Judul kartu hijau di Beranda Guest.
@@ -51,13 +52,21 @@ void main() {
     expect(find.text(_guestHero), findsOneWidget);
     expect(find.byType(LoginPage), findsNothing);
 
-    await tester.tap(find.byTooltip('Masuk'));
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk dulu, yuk'), findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, 'Pengaturan akun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk dulu, yuk'), findsOneWidget);
+    await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsOneWidget);
     await tester.tap(find.text('Belum punya akun? Daftar'));
     await tester.pumpAndSettle();
     expect(find.byType(RegisterPage), findsOneWidget);
 
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
@@ -74,11 +83,19 @@ void main() {
     await tester.pumpWidget(_app(request));
     await tester.pumpAndSettle();
     expect(find.textContaining('customer.'), findsOneWidget);
-    expect(find.byTooltip('Masuk'), findsNothing);
 
     tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Logout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tetap masuk'));
+    await tester.pumpAndSettle();
+    expect(request.loggedIn, isTrue);
+    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Logout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.text(_guestHero), findsOneWidget);
@@ -110,10 +127,27 @@ void main() {
   testWidgets('Guest dapat membuka login melalui drawer', (tester) async {
     await tester.pumpWidget(_app(_SessionRequest()));
     await tester.pumpAndSettle();
-    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ListTile, 'Logout'), findsNothing);
     await tester.tap(find.widgetWithText(ListTile, 'Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+  });
+
+  testWidgets('Tautan masuk dari daftar Guest membuka form login',
+      (tester) async {
+    await tester.pumpWidget(_app(_SessionRequest()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menu akun dan modul'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Pengaturan akun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buat akun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Customer'), findsOneWidget);
+    expect(find.text('Merchant'), findsOneWidget);
+    await tester.tap(find.text('Sudah punya akun? Masuk'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsOneWidget);
   });

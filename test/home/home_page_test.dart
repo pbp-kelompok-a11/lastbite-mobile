@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Good food deserves a second chance.'), findsOneWidget);
     expect(find.text('Jelajahi Surprise Bag'), findsOneWidget);
     expect(find.text('Cari toko terdekat'), findsOneWidget);
-    expect(find.byTooltip('Masuk'), findsOneWidget);
+    expect(find.byTooltip('Menu akun dan modul'), findsOneWidget);
 
     // Diurutkan dari stok terbanyak; paket tanpa stok tidak tampil.
     final banyak = tester.getTopLeft(find.text('Roti Banyak'));
@@ -179,10 +179,13 @@ void main() {
     expect(find.byType(WishlistPage), findsOneWidget);
   });
 
-  testWidgets('Merchant melihat ringkasan toko dan pesanan', (tester) async {
+  testWidgets(
+      'Merchant melihat sapaan dan paket pilihan sebelum ringkasan toko',
+      (tester) async {
     _useTallScreen(tester);
     final request = _FakeRequest(
       {
+        '/api/surprise-bags/': [_bag('Roti Pilihan Hari Ini', 4)],
         '/api/merchant-stores/my/': {'store': _myStore()},
         '/api/orders/': [
           {'status': 'pending'},
@@ -191,16 +194,26 @@ void main() {
         ],
       },
       role: 'merchant',
-    );
+      username: 'merchant_dengan_username_panjang',
+    )..jsonData['nama_lengkap'] = 'Adi Pratama';
     await tester.pumpWidget(_app(request));
     await tester.pumpAndSettle();
 
-    expect(find.text('Kelola Roti Senja'), findsOneWidget);
+    expect(find.textContaining('Adi Pratama.'), findsOneWidget);
+    expect(
+        find.textContaining('merchant_dengan_username_panjang'), findsNothing);
+    expect(find.text('Toko terdekat'), findsOneWidget);
+    expect(find.text('Wishlist'), findsNothing);
+    expect(find.text('Paket pilihan hari ini'), findsOneWidget);
+    expect(find.text('Roti Pilihan Hari Ini'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Paket pilihan hari ini')).dy,
+      lessThan(tester.getTopLeft(find.text('Ringkasan toko')).dy),
+    );
     expect(find.text('Buka hingga 20.00'), findsOneWidget);
     expect(find.text('Roti Senja · Beji, Depok'), findsOneWidget);
     expect(find.text('2 reservasi menunggu persiapan'), findsOneWidget);
     expect(find.text('3 paket aktif'), findsOneWidget);
-    expect(find.text('Paket pilihan hari ini'), findsNothing);
     for (final label in ['Toko', 'My Bags', 'Pesanan', 'Komunitas']) {
       expect(find.text(label), findsWidgets);
     }
@@ -210,11 +223,11 @@ void main() {
     expect(find.byType(ManageStorePage), findsOneWidget);
   });
 
-  testWidgets('Merchant tanpa toko diajak membuat profil toko',
-      (tester) async {
+  testWidgets('Merchant tanpa toko diajak membuat profil toko', (tester) async {
     _useTallScreen(tester);
     final request = _FakeRequest(
       {
+        '/api/surprise-bags/': [],
         '/api/merchant-stores/my/': {'store': null},
         '/api/orders/': [],
       },
@@ -224,7 +237,7 @@ void main() {
     await tester.pumpWidget(_app(request));
     await tester.pumpAndSettle();
 
-    expect(find.text('Halo, penjual'), findsOneWidget);
+    expect(find.textContaining('penjual.'), findsOneWidget);
     expect(find.text('Belum ada profil toko'), findsOneWidget);
     expect(find.text('Belum ada reservasi baru'), findsOneWidget);
   });

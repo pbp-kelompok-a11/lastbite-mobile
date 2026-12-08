@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api_config.dart';
 import '../../home/screens/home_page.dart';
 import '../services/auth_service.dart';
 
@@ -21,29 +20,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
-    _sessionFuture = _restoreSession(context.read<CookieRequest>());
-  }
-
-  Future<void> _restoreSession(CookieRequest request) async {
-    try {
-      await request.init();
-      if (!request.loggedIn) return;
-
-      final response = await request
-          .get(ApiConfig.meUrl)
-          .timeout(const Duration(seconds: 5));
-      if (response is Map && response['is_authenticated'] == true) {
-        request.jsonData = Map<String, dynamic>.from(response);
-        return;
-      }
-      // Server menjawab, tapi sesi sudah tidak berlaku.
-      await AuthService.clearLocalSession(request);
-    } catch (_) {
-      // Tetap buka Beranda sebagai Guest jika pemeriksaan sesi gagal.
-      // Cookie tersimpan dipertahankan agar dapat dicoba pada pembukaan berikutnya.
-      request.loggedIn = false;
-      request.jsonData = {};
-    }
+    _sessionFuture = AuthService.restoreSession(context.read<CookieRequest>());
   }
 
   @override

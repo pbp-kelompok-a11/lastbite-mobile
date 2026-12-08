@@ -5,7 +5,7 @@ import '../../modules/merchant_store/widgets/merchant_styles.dart';
 /// Lokasi foto kartu hijau di Beranda (diekspor dari Figma).
 const homeHeroImage = 'assets/home/hero.png';
 
-/// Kartu hijau besar di Beranda Guest dan Customer.
+/// Kartu sambutan untuk semua peran di Beranda.
 class HomeHero extends StatelessWidget {
   const HomeHero({
     super.key,
