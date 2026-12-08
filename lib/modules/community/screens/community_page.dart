@@ -34,6 +34,7 @@ class _CommunityPageState extends State<CommunityPage> {
   late Future<CommunityFeedPage> _feed;
   CommunityFeedFilters _filters = const CommunityFeedFilters();
   Timer? _searchDebounce;
+  final _pendingLikes = <int>{};
   int _requestedPage = 1;
 
   @override
@@ -96,17 +97,54 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
-  void _openFoodHackDetail(int postId) {
+  void _openFoodHackDetail(int postId, {bool showComments = false}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => FoodHackDetailPage(
           postId: postId,
+          showCommentsOnOpen: showComments,
           onChanged: () {
             if (mounted) unawaited(_loadPage(_requestedPage));
           },
         ),
       ),
     );
+  }
+
+  void _changeFilters(CommunityFeedFilters filters) {
+    if (filters.personalOnly && !context.read<CookieRequest>().loggedIn) {
+      AuthService.openLogin(context);
+    } else {
+      unawaited(_loadPage(1, filters: filters));
+    }
+  }
+
+  Future<void> _toggleLike(int postId) async {
+    if (!context.read<CookieRequest>().loggedIn) {
+      AuthService.openLogin(context);
+      return;
+    }
+    if (_pendingLikes.contains(postId)) return;
+    setState(() => _pendingLikes.add(postId));
+    try {
+      await _api.toggleFoodHackUpvote(postId);
+      if (mounted) await _loadPage(_requestedPage);
+    } on FoodHackNotFound {
+      if (mounted) await _loadPage(_requestedPage);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+            error is FoodHackMutationFailure
+                ? error.message ?? 'Suka gagal diperbarui.'
+                : 'Suka belum bisa dikonfirmasi.',
+          )),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pendingLikes.remove(postId));
+    }
   }
 
   void _openReviewDetail(int reviewId) {
@@ -131,6 +169,13 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Future<void> _openFoodHackForm() async {
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      AuthService.openLogin(context);
+      return;
+    }
+    final role = request.jsonData['role'];
+    if (role != 'customer' && role != 'merchant') return;
     final postId = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => const FoodHackFormPage()),
     );
@@ -151,12 +196,12 @@ class _CommunityPageState extends State<CommunityPage> {
     final role = request.jsonData['role'];
     final isMerchant = !isGuest && role == 'merchant';
     final isCustomer = !isGuest && role == 'customer';
-    final canCreateFoodHack = isCustomer || isMerchant;
+    final canOpenFoodHackForm = isGuest || isCustomer || isMerchant;
     return Scaffold(
       backgroundColor: CommunityStyles.cream,
       appBar: buildCommunityAppBar(context),
       drawer: const AppDrawer(currentId: 'community'),
-      bottomNavigationBar: canCreateFoodHack
+      bottomNavigationBar: canOpenFoodHackForm
           ? CommunityBottomAction(
               label: 'Tulis Food Hack',
               onPressed: _openFoodHackForm,
@@ -164,6 +209,7 @@ class _CommunityPageState extends State<CommunityPage> {
           : null,
       body: SafeArea(
         top: false,
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints:
@@ -194,10 +240,7 @@ class _CommunityPageState extends State<CommunityPage> {
                         sliver: SliverMainAxisGroup(
                           slivers: [
                             SliverToBoxAdapter(
-                              child: _CommunityIntro(
-                                isGuest: isGuest,
-                                isMerchant: isMerchant,
-                              ),
+                              child: _CommunityIntro(isMerchant: isMerchant),
                             ),
                             SliverToBoxAdapter(
                               child: CommunityFeedControls(
@@ -206,8 +249,7 @@ class _CommunityPageState extends State<CommunityPage> {
                                 isGuest: isGuest,
                                 onSearchChanged: _scheduleSearch,
                                 onSearchSubmitted: (_) => _loadPage(1),
-                                onFiltersChanged: (filters) =>
-                                    _loadPage(1, filters: filters),
+                                onFiltersChanged: _changeFilters,
                               ),
                             ),
                             if (isCustomer &&
@@ -218,7 +260,7 @@ class _CommunityPageState extends State<CommunityPage> {
                                   child: TextButton.icon(
                                     onPressed: _openReviewForm,
                                     icon: const Icon(Icons.star_border_rounded),
-                                    label: const Text('Tulis Verified Review'),
+                                    label: const Text('Tulis ulasan'),
                                   ),
                                 ),
                               ),
@@ -256,24 +298,6 @@ class _CommunityPageState extends State<CommunityPage> {
                                             ),
                                 ),
                               ),
-                            if (isGuest)
-                              SliverToBoxAdapter(
-                                child: ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    'Masuk untuk ikut berbagi',
-                                    style: CommunityStyles.body.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  trailing: const Icon(
-                                    Icons.chevron_right,
-                                    size: 19,
-                                    color: CommunityStyles.ink,
-                                  ),
-                                  onTap: () => AuthService.openLogin(context),
-                                ),
-                              ),
                           ],
                         ),
                       ),
@@ -302,6 +326,10 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   List<Widget> _buildFeed(CommunityFeedPage feed) {
+    final request = context.read<CookieRequest>();
+    final role = request.jsonData['role'];
+    final canLike =
+        !request.loggedIn || role == 'customer' || role == 'merchant';
     return [
       SliverList.builder(
         itemCount: feed.posts.length,
@@ -310,6 +338,11 @@ class _CommunityPageState extends State<CommunityPage> {
             FoodHack post => CommunityPostCard.foodHack(
                 post,
                 onTap: () => _openFoodHackDetail(post.id),
+                onLike: canLike && !_pendingLikes.contains(post.id)
+                    ? () => _toggleLike(post.id)
+                    : null,
+                onComments: () =>
+                    _openFoodHackDetail(post.id, showComments: true),
               ),
             VerifiedReview post => CommunityPostCard.review(
                 post,
@@ -351,74 +384,43 @@ class _CommunityPageState extends State<CommunityPage> {
 }
 
 class _CommunityIntro extends StatelessWidget {
-  const _CommunityIntro({required this.isGuest, required this.isMerchant});
+  const _CommunityIntro({required this.isMerchant});
 
-  final bool isGuest;
   final bool isMerchant;
 
   @override
   Widget build(BuildContext context) {
-    final (subtitle, bannerTitle, bannerBody) = switch ((isGuest, isMerchant)) {
-      (true, _) => (
-          'Tips hemat makanan dan kisah dari penyelamat surplus.',
-          'Bagikan cara\nbaikmu.',
-          'Baca Food Hack dan pengalaman pickup dari komunitas.',
-        ),
-      (_, true) => (
-          'Ikuti diskusi dan tanggapi ulasan tokomu.',
-          'Community LastBite',
-          'Bagikan tips dari tokomu.',
-        ),
-      _ => (
-          'Tips hemat makanan dan ulasan pickup.',
-          'Bagikan cara\nbaikmu.',
-          'Temukan ide dari penyelamat surplus lainnya.',
-        ),
-    };
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Community',
-            style: CommunityStyles.heading.copyWith(fontSize: 36, height: 1.11),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            subtitle,
-            style: CommunityStyles.body.copyWith(color: CommunityStyles.muted),
-          ),
-          const SizedBox(height: 13),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: CommunityStyles.ink,
-              borderRadius: BorderRadius.circular(17),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: CommunityStyles.ink,
+          borderRadius: BorderRadius.circular(17),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isMerchant ? 'Community LastBite' : 'Bagikan cara baikmu.',
+              style: CommunityStyles.heading.copyWith(
+                color: CommunityStyles.cream,
+                fontSize: 32,
+                height: 1.08,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  bannerTitle,
-                  style: CommunityStyles.heading.copyWith(
-                    color: CommunityStyles.cream,
-                    fontSize: 32,
-                    height: 1.08,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  bannerBody,
-                  style: CommunityStyles.body.copyWith(
-                    color: CommunityStyles.cream,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 6),
+            Text(
+              isMerchant
+                  ? 'Bagikan Food Hack dan tanggapi ulasan tokomu.'
+                  : 'Temukan Food Hack dan baca ulasan dari pembeli.',
+              style: CommunityStyles.body.copyWith(
+                color: CommunityStyles.cream,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

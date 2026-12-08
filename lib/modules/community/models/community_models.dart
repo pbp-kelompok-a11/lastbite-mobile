@@ -115,6 +115,10 @@ class VerifiedReviewDetail {
   const VerifiedReviewDetail({
     required this.post,
     required this.merchantReply,
+    this.merchantReplyUpdatedAt,
+    this.merchantReplyAuthor,
+    this.foodName,
+    this.pickupDate,
     this.canReply = false,
   });
 
@@ -123,12 +127,21 @@ class VerifiedReviewDetail {
     return VerifiedReviewDetail(
       post: VerifiedReview.fromJson(json),
       merchantReply: reply?['content'] as String?,
+      merchantReplyAuthor: reply?['author'] as String?,
+      foodName: json['food_name'] as String?,
+      pickupDate: DateTime.tryParse(json['pickup_date'] as String? ?? ''),
+      merchantReplyUpdatedAt:
+          DateTime.tryParse(reply?['updated_at'] as String? ?? ''),
       canReply: json['can_reply'] as bool? ?? false,
     );
   }
 
   final VerifiedReview post;
   final String? merchantReply;
+  final DateTime? merchantReplyUpdatedAt;
+  final String? merchantReplyAuthor;
+  final String? foodName;
+  final DateTime? pickupDate;
   final bool canReply;
 }
 

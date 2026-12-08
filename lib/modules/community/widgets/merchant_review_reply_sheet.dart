@@ -122,7 +122,12 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
                   style: FilledButton.styleFrom(
                     backgroundColor: CommunityStyles.action,
                     foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
+                    minimumSize: const Size(0, 50),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(14)),
+                    ),
+                    textStyle: CommunityStyles.body
+                        .copyWith(fontWeight: FontWeight.w700),
                   ),
                   child: Text(
                     _isSaving
@@ -137,7 +142,12 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
                   style: FilledButton.styleFrom(
                     backgroundColor: CommunityStyles.pill,
                     foregroundColor: CommunityStyles.ink,
-                    minimumSize: const Size(0, 48),
+                    minimumSize: const Size(0, 50),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(14)),
+                    ),
+                    textStyle: CommunityStyles.body
+                        .copyWith(fontWeight: FontWeight.w700),
                   ),
                   child: const Text('Batal'),
                 ),

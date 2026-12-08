@@ -59,6 +59,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
       drawer: const AppDrawer(currentId: 'community'),
       body: SafeArea(
         top: false,
+        bottom: false,
         child: FutureBuilder<VerifiedReviewDetail>(
           future: _detail,
           builder: (context, snapshot) {
@@ -137,22 +138,15 @@ class _ReviewContent extends StatelessWidget {
             vertical: 20,
           ),
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                post.title,
-                style: CommunityStyles.heading
-                    .copyWith(fontSize: 32, height: 1.12),
-              ),
+            CommunityPostCard.review(
+              post,
+              isDetail: true,
+              orderSummary: [
+                if (detail.foodName case final food?) food,
+                if (detail.pickupDate case final date?)
+                  'Diambil ${formatCommunityDate(date)}',
+              ].join(' · '),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Ulasan terverifikasi · ${post.merchantName}',
-              style:
-                  CommunityStyles.body.copyWith(color: CommunityStyles.muted),
-            ),
-            const SizedBox(height: 14),
-            CommunityPostCard.review(post, isDetail: true),
             if (detail.merchantReply case final reply?) ...[
               Container(
                 padding: const EdgeInsets.all(14),
@@ -160,36 +154,30 @@ class _ReviewContent extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      post.merchantName,
-                      style: CommunityStyles.body
-                          .copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(reply, style: CommunityStyles.body),
-                    const SizedBox(height: 5),
-                    Text(
-                      'Balasan Merchant',
-                      style: CommunityStyles.body.copyWith(
-                        color: CommunityStyles.action,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Balasan dari ${post.merchantName}',
+                        style: CommunityStyles.body
+                            .copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => Navigator.maybePop(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: CommunityStyles.action,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                ),
-                child: const Row(
-                  children: [
-                    Expanded(child: Text('Kembali ke Community')),
-                    Icon(Icons.chevron_right, size: 18),
+                    if (detail.merchantReplyAuthor != null ||
+                        detail.merchantReplyUpdatedAt != null)
+                      Text(
+                        [
+                          if (detail.merchantReplyAuthor case final author?)
+                            author,
+                          if (detail.merchantReplyUpdatedAt case final date?)
+                            formatCommunityDate(date),
+                        ].join(' · '),
+                        style: CommunityStyles.body.copyWith(
+                          color: CommunityStyles.muted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    const SizedBox(height: 5),
+                    Text(reply, style: CommunityStyles.body),
                   ],
                 ),
               ),

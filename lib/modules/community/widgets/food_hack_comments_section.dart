@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../auth/services/auth_service.dart';
 import '../models/food_hack_comment.dart';
 import '../services/community_api.dart';
 import 'community_styles.dart';
@@ -14,11 +13,13 @@ class FoodHackCommentsSection extends StatefulWidget {
     super.key,
     required this.postId,
     required this.onCountChanged,
+    required this.onSignIn,
     this.onChanged,
   });
 
   final int postId;
   final ValueChanged<int> onCountChanged;
+  final VoidCallback onSignIn;
   final VoidCallback? onChanged;
 
   @override
@@ -332,7 +333,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
                   _composer()
                 else if (isGuest)
                   FilledButton.tonal(
-                    onPressed: () => AuthService.openLogin(context),
+                    onPressed: widget.onSignIn,
                     child: const Text('Masuk untuk berkomentar'),
                   ),
                 if (snapshot.connectionState == ConnectionState.waiting)
@@ -348,17 +349,22 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
                   _CommentCard(
                     comment: entry.comment,
                     depth: entry.depth,
-                    canInteract: canInteract,
+                    canInteract: canInteract || isGuest,
                     canManage: entry.comment.canEdit && canInteract,
                     likeCount: _confirmedLikes[entry.comment.id]?.count ??
                         entry.comment.likeCount,
                     hasLiked: _confirmedLikes[entry.comment.id]?.hasLiked ??
                         entry.comment.hasLiked,
-                    onLike: _likesInProgress.contains(entry.comment.id)
-                        ? null
-                        : () => _toggleLike(entry.comment.id),
-                    onReply:
-                        _isMutating ? null : () => _startReply(entry.comment),
+                    onLike: isGuest
+                        ? widget.onSignIn
+                        : _likesInProgress.contains(entry.comment.id)
+                            ? null
+                            : () => _toggleLike(entry.comment.id),
+                    onReply: isGuest
+                        ? widget.onSignIn
+                        : _isMutating
+                            ? null
+                            : () => _startReply(entry.comment),
                     onEdit:
                         _isMutating ? null : () => _startEditing(entry.comment),
                     onDelete: _isMutating ? null : () => _delete(entry.comment),

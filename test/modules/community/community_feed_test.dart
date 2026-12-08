@@ -3,8 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lastbite_mobile/auth/screens/login_page.dart';
 import 'package:lastbite_mobile/modules/community/models/community_feed.dart';
+import 'package:lastbite_mobile/auth/screens/login_page.dart';
+import 'package:lastbite_mobile/home/screens/home_page.dart';
 import 'package:lastbite_mobile/modules/community/screens/community_page.dart';
 import 'package:lastbite_mobile/modules/community/screens/food_hack_detail_page.dart';
 import 'package:lastbite_mobile/modules/community/screens/food_hack_form_page.dart';
@@ -69,6 +70,14 @@ class _FeedRequest extends CookieRequest {
   final urls = <Uri>[];
 
   @override
+  Future<dynamic> login(String url, dynamic data) async {
+    expect(Uri.parse(url).path, '/api/auth/login/');
+    loggedIn = true;
+    jsonData = {'username': 'Nadia', 'role': 'customer'};
+    return jsonData;
+  }
+
+  @override
   Future<dynamic> get(String url) {
     final uri = Uri.parse(url);
     urls.add(uri);
@@ -102,6 +111,67 @@ Future<void> _showFeed(
 }
 
 void main() {
+  testWidgets('Suka dari feed, komentar, dan detail membuka login umum',
+      (tester) async {
+    final post = {..._foodHack('Roti panggang'), 'comment_count': 1};
+    var mutations = 0;
+    late final _FeedRequest request;
+    request = _FeedRequest(
+      (url) async => url.path.endsWith('/food-hacks/1/')
+          ? {
+              ...post,
+              'can_upvote': request.loggedIn,
+              'can_edit': false,
+              'author_id': 1
+            }
+          : _page([post]),
+      comments: (_) async => {
+        'results': [_comment(4, 'Ada yang sudah mencoba?', likeCount: 2)],
+        'can_comment': request.loggedIn,
+      },
+      publish: (url, _) async {
+        expect(url.path, '/api/community/food-hacks/1/upvote/');
+        mutations++;
+        return {'post_id': 1, 'upvote_count': 4, 'has_upvoted': true};
+      },
+    );
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, '3 suka'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Roti panggang'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, '1 komentar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FoodHackDetailPage), findsOneWidget);
+    expect(find.text('Masuk untuk berkomentar').hitTestable(), findsOneWidget);
+    final commentLike = find.widgetWithText(FilledButton, '2 suka');
+    await tester.ensureVisible(commentLike);
+    await tester.tap(commentLike);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final like = find.widgetWithText(FilledButton, '3 suka');
+    await tester.ensureVisible(like);
+    await tester.tap(like);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'Nadia');
+    await tester.enterText(fields.last, 'kata-sandi');
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(LoginPage), findsNothing);
+    expect(mutations, 0);
+  });
+
   testWidgets(
       'Guest melihat urutan gabungan dari server dan dapat memuat ulang',
       (tester) async {
@@ -118,11 +188,8 @@ void main() {
     expect(find.text('Olah roti sisa'), findsOneWidget);
     expect(find.text('3 suka'), findsOneWidget);
     expect(find.text('Paket makan siang'), findsOneWidget);
-    final context = tester.element(find.text('Paket makan siang'));
-    final reviewDate = MaterialLocalizations.of(context).formatShortMonthDay(
-      DateTime.parse(_review['created_at'] as String).toLocal(),
-    );
-    expect(find.text('Bima · Dapur Kita · $reviewDate'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Porsinya pas.')).maxLines, 3);
+    expect(find.text('Bima · Dapur Kita · 28 Nov'), findsOneWidget);
     expect(find.bySemanticsLabel('5 dari 5 bintang'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Paket makan siang')).dy,
@@ -148,7 +215,13 @@ void main() {
         'title': 'Paket makan siang masih hangat',
         'content': 'Pickup cepat dan makanannya hangat.',
         'rating': 4,
-        'merchant_reply': {'content': 'Terima kasih sudah mampir.'},
+        'food_name': 'Paket makan siang',
+        'pickup_date': '2026-11-27',
+        'merchant_reply': {
+          'content': 'Terima kasih sudah mampir.',
+          'author': 'Adi',
+          'updated_at': '2026-11-29T10:00:00Z',
+        },
         'can_reply': false,
       };
     });
@@ -158,24 +231,33 @@ void main() {
     await tester.tap(reviewFilter);
     await tester.pumpAndSettle();
     final review = find.text('Paket makan siang');
-    await tester.ensureVisible(review);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
+    await tester.pumpAndSettle();
     await tester.tap(review);
     await tester.pumpAndSettle();
 
     expect(request.urls.last.path, '/api/community/reviews/2/');
-    expect(find.text('Paket makan siang masih hangat'), findsNWidgets(2));
-    expect(find.text('Ulasan terverifikasi · Dapur Kita'), findsOneWidget);
-    expect(find.text('✓ Verified Review'), findsOneWidget);
+    expect(find.text('Paket makan siang masih hangat'), findsOneWidget);
+    expect(find.text('Bima · Dapur Kita · 28 Nov 2026'), findsOneWidget);
+    expect(find.text('✓ Ulasan terverifikasi'), findsOneWidget);
+    expect(
+        find.text('Paket makan siang · Diambil 27 Nov 2026'), findsOneWidget);
     expect(find.bySemanticsLabel('4 dari 5 bintang'), findsOneWidget);
     expect(find.text('Pickup cepat dan makanannya hangat.'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.text('Pickup cepat dan makanannya hangat.'))
+          .maxLines,
+      isNull,
+    );
     expect(find.text('Terima kasih sudah mampir.'), findsOneWidget);
-    expect(find.text('Balasan Merchant'), findsOneWidget);
+    expect(find.text('Balasan dari Dapur Kita'), findsOneWidget);
+    expect(find.text('Adi · 29 Nov 2026'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);
 
-    final back = find.text('Kembali ke Community');
-    await tester.ensureVisible(back);
-    await tester.tap(back);
+    expect(find.text('Kembali ke Community'), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(tester.widget<ChoiceChip>(reviewFilter).selected, isTrue);
     expect(request.urls.last.path, '/api/community/reviews/2/');
@@ -202,7 +284,7 @@ void main() {
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
     expect(find.text('Porsinya pas.'), findsOneWidget);
-    expect(find.text('Balasan Merchant'), findsNothing);
+    expect(find.text('Balasan dari Dapur Kita'), findsNothing);
     expect(find.text('Balas ulasan'), findsNothing);
 
     await tester.tap(find.byTooltip('Back'));
@@ -210,7 +292,7 @@ void main() {
     await tester.tap(find.text('Paket makan siang'));
     await tester.pumpAndSettle();
     expect(find.text('Ulasan terverifikasi tidak ditemukan.'), findsOneWidget);
-    expect(find.text('✓ Verified Review'), findsNothing);
+    expect(find.text('✓ Ulasan terverifikasi'), findsNothing);
     expect(detailRequests, 3);
   });
 
@@ -243,7 +325,8 @@ void main() {
     await _showFeed(tester, request, width: 320);
     await tester.pumpAndSettle();
     final review = find.text('Paket makan siang');
-    await tester.ensureVisible(review);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+    await tester.pumpAndSettle();
     await tester.tap(review);
     await tester.pumpAndSettle();
 
@@ -251,6 +334,13 @@ void main() {
     await tester.pumpAndSettle();
     final send = find.text('Kirim balasan');
     final input = find.byType(TextField);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(send);
+    expect(tester.getBottomRight(send).dy, lessThan(560));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
     await tester.tap(send);
     await tester.pumpAndSettle();
     expect(find.text('Balasan wajib diisi.'), findsOneWidget);
@@ -274,7 +364,7 @@ void main() {
     second.complete();
     await tester.pumpAndSettle();
     expect(find.text('Terima kasih!'), findsOneWidget);
-    expect(find.text('Balasan Merchant'), findsOneWidget);
+    expect(find.text('Balasan dari Dapur Kita'), findsOneWidget);
 
     final edit = find.text('Edit balasan');
     await tester.tap(edit);
@@ -291,7 +381,7 @@ void main() {
     await tester.tap(find.text('Simpan balasan'));
     await tester.pumpAndSettle();
     expect(find.text('Sampai jumpa lagi!'), findsOneWidget);
-    expect(find.text('Balasan Merchant'), findsOneWidget);
+    expect(find.text('Balasan dari Dapur Kita'), findsOneWidget);
     expect(find.text('Terima kasih!'), findsNothing);
   });
 
@@ -345,7 +435,7 @@ void main() {
       ..jsonData = {'role': 'customer'};
     await _showFeed(tester, request, width: 320);
     await tester.pumpAndSettle();
-    final entry = find.text('Tulis Verified Review');
+    final entry = find.text('Tulis ulasan');
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
@@ -377,7 +467,7 @@ void main() {
     ]);
     response.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Review Nasi liwet'), findsNWidgets(2));
+    expect(find.text('Review Nasi liwet'), findsOneWidget);
     expect(find.bySemanticsLabel('4 dari 5 bintang'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
@@ -414,7 +504,7 @@ void main() {
       ..jsonData = {'role': 'customer'};
     await _showFeed(tester, request);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tulis Verified Review'));
+    await tester.tap(find.text('Tulis ulasan'));
     await tester.pumpAndSettle();
     expect(find.text('Roti isi'), findsOneWidget);
     expect(find.byType(DropdownButton<String>), findsNothing);
@@ -433,7 +523,7 @@ void main() {
     expect(find.text('Terbitkan ulasan'), findsNothing);
   });
 
-  testWidgets('Guest bisa mengganti kategori dan tidak mendapat filter pribadi',
+  testWidgets('Guest bisa mengganti kategori dan masuk untuk filter Disukai',
       (tester) async {
     final request = _FeedRequest((_) async => _page([]));
     await _showFeed(tester, request);
@@ -441,14 +531,21 @@ void main() {
 
     expect(find.text('Belum ada postingan Community.'), findsOneWidget);
     expect(find.text('Milikku'), findsNothing);
-    expect(find.text('Tulis Food Hack'), findsNothing);
-    expect(find.text('Tulis Verified Review'), findsNothing);
+    expect(find.text('Tulis Food Hack'), findsOneWidget);
+    expect(find.text('Tulis ulasan'), findsNothing);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Food Hack'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada Food Hack.'), findsOneWidget);
-    expect(find.text('Disukai'), findsNothing);
+    expect(find.text('Disukai'), findsOneWidget);
     expect(request.urls.last.queryParameters['post_type'], 'food_hack');
+
+    await tester.tap(find.text('Disukai'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(request.urls.last.queryParameters['liked'], isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Ulasan'));
     await tester.pumpAndSettle();
@@ -497,7 +594,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    final signIn = find.text('Masuk untuk ikut berbagi');
+    final signIn = find.text('Tulis Food Hack');
     await tester.ensureVisible(signIn);
     await tester.tap(signIn);
     await tester.pumpAndSettle();
@@ -635,7 +732,7 @@ void main() {
     expect(find.text('Edit Food Hack'), findsNothing);
     expect(find.text('Hapus Food Hack'), findsNothing);
     expect(find.textContaining('7 suka'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '7 suka'), findsNothing);
+    expect(find.widgetWithText(FilledButton, '7 suka'), findsOneWidget);
     expect(find.text('2 komentar'), findsOneWidget);
     final requestCount = request.urls.length;
 
@@ -671,7 +768,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Food Hack tidak ditemukan.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsNothing);
-    await tester.tap(find.text('Kembali ke Community'));
+    expect(find.text('Kembali ke Community'), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Olah roti sisa'), findsOneWidget);
   });
@@ -995,11 +1093,11 @@ void main() {
     expect(find.text('Membalas Nadia'), findsOneWidget);
     expect(find.text('Masuk untuk berkomentar'), findsOneWidget);
     expect(find.text('Kirim komentar'), findsNothing);
-    expect(find.text('Balas'), findsNothing);
+    expect(find.text('Balas'), findsNWidgets(2));
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Hapus'), findsNothing);
     expect(find.text('4 suka'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '4 suka'), findsNothing);
+    expect(find.widgetWithText(FilledButton, '4 suka'), findsOneWidget);
   });
 
   testWidgets('Komentar valid mengubah daftar dan hitungan setelah sukses',
@@ -1078,7 +1176,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('3 suka · 1 komentar'), findsOneWidget);
+    expect(find.text('3 suka'), findsOneWidget);
+    expect(find.text('1 komentar'), findsOneWidget);
   });
 
   testWidgets('Edit komentar memuat isi lama dan mempertahankan draft utama',
@@ -1211,7 +1310,8 @@ void main() {
     expect(find.text('1 komentar'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('3 suka · 1 komentar'), findsOneWidget);
+    expect(find.text('3 suka'), findsOneWidget);
+    expect(find.text('1 komentar'), findsOneWidget);
   });
 
   testWidgets('Balas komentar, pindah target yang hilang dan pertahankan draft',
@@ -1291,7 +1391,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('3 suka · 2 komentar'), findsOneWidget);
+    expect(find.text('3 suka'), findsOneWidget);
+    expect(find.text('2 komentar'), findsOneWidget);
   });
 
   testWidgets('Balasan dari web tampil berurutan di bawah komentar induk',
@@ -1424,7 +1525,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('3 suka · 2 komentar'), findsOneWidget);
+    expect(find.text('3 suka'), findsOneWidget);
+    expect(find.text('2 komentar'), findsOneWidget);
     await tester.tap(find.text('Simpan roti'));
     await tester.pumpAndSettle();
     expect(find.text('6 suka'), findsNWidgets(2));

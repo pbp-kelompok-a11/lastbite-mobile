@@ -1,6 +1,26 @@
 import 'package:flutter/material.dart';
 
-/// Warna dan tipografi dari frame Community pada halaman Flutter di Figma.
+String formatCommunityDate(DateTime date, {bool includeYear = true}) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  final local = date.toLocal();
+  final year = includeYear ? ' ${local.year}' : '';
+  return '${local.day} ${months[local.month - 1]}$year';
+}
+
+/// Warna dan tipografi yang dipakai bersama oleh layar Community.
 abstract final class CommunityStyles {
   static const maxWidth = 560.0;
   static const horizontalPadding = 20.0;
@@ -14,6 +34,7 @@ abstract final class CommunityStyles {
   static const foodHack = Color(0xFFFCF0E0);
   static const review = Color(0xFFFFF1CC);
   static const rating = Color(0xFF795418);
+  static const selectedNavigation = Color(0xFFDFF078);
 
   static const heading = TextStyle(
     fontFamily: 'DM Serif Display',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../auth/services/auth_service.dart';
 import '../../../widgets/app_drawer.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
@@ -11,10 +12,16 @@ import '../widgets/food_hack_comments_section.dart';
 import 'food_hack_form_page.dart';
 
 class FoodHackDetailPage extends StatefulWidget {
-  const FoodHackDetailPage({super.key, required this.postId, this.onChanged});
+  const FoodHackDetailPage({
+    super.key,
+    required this.postId,
+    this.onChanged,
+    this.showCommentsOnOpen = false,
+  });
 
   final int postId;
   final VoidCallback? onChanged;
+  final bool showCommentsOnOpen;
 
   @override
   State<FoodHackDetailPage> createState() => _FoodHackDetailPageState();
@@ -26,6 +33,7 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   late Future<FoodHackDetail> _detail;
   bool _isDeleting = false;
   bool _isTogglingUpvote = false;
+  late bool _showComments = widget.showCommentsOnOpen;
   ({bool hasUpvoted, int upvoteCount})? _upvote;
   int? _commentCount;
 
@@ -163,6 +171,7 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
         drawerEnableOpenDragGesture: !_isMutating,
         body: SafeArea(
           top: false,
+          bottom: false,
           child: FutureBuilder<FoodHackDetail>(
             future: _detail,
             builder: (context, snapshot) {
@@ -176,6 +185,13 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
               }
               final detail = snapshot.data;
               if (detail != null) {
+                if (_showComments) {
+                  _showComments = false;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _scrollToComments();
+                  });
+                }
+                final isGuest = !context.watch<CookieRequest>().loggedIn;
                 return _FoodHackContent(
                   detail: detail,
                   hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
@@ -191,8 +207,13 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
                       }
                     },
                     onChanged: widget.onChanged,
+                    onSignIn: () => AuthService.openLogin(context),
                   ),
-                  onUpvote: _isMutating ? null : _toggleUpvote,
+                  onUpvote: isGuest
+                      ? () => AuthService.openLogin(context)
+                      : detail.canUpvote && !_isMutating
+                          ? _toggleUpvote
+                          : null,
                   onEdit: _isMutating ? null : () => _edit(detail.post),
                   onDelete: _isMutating ? null : _delete,
                 );
@@ -218,10 +239,6 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
                           onPressed: _retry,
                           child: const Text('Coba lagi'),
                         ),
-                      TextButton(
-                        onPressed: () => Navigator.maybePop(context),
-                        child: const Text('Kembali ke Community'),
-                      ),
                     ],
                   ),
                 ),
@@ -260,9 +277,6 @@ class _FoodHackContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final post = detail.post;
-    final localDate = post.createdAt.toLocal();
-    final shortDate =
-        MaterialLocalizations.of(context).formatShortMonthDay(localDate);
     return Align(
       alignment: Alignment.topCenter,
       child: SizedBox(
@@ -282,7 +296,7 @@ class _FoodHackContent extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                '${post.author} · $shortDate ${localDate.year}',
+                '${post.author} · ${formatCommunityDate(post.createdAt)}',
                 style:
                     CommunityStyles.body.copyWith(color: CommunityStyles.muted),
               ),
@@ -320,33 +334,25 @@ class _FoodHackContent extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (detail.canUpvote)
-                    Semantics(
-                      toggled: hasUpvoted,
-                      child: FilledButton.icon(
-                        onPressed: onUpvote,
-                        icon: Icon(
-                            hasUpvoted ? Icons.favorite : Icons.favorite_border,
-                            size: 14),
-                        label: Text('$upvoteCount suka'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: hasUpvoted
-                              ? CommunityStyles.ink
-                              : CommunityStyles.pill,
-                          foregroundColor:
-                              hasUpvoted ? Colors.white : CommunityStyles.ink,
-                          textStyle: CommunityStyles.body
-                              .copyWith(fontWeight: FontWeight.w600),
-                        ),
+                  Semantics(
+                    toggled: hasUpvoted,
+                    child: FilledButton.icon(
+                      onPressed: onUpvote,
+                      icon: Icon(
+                          hasUpvoted ? Icons.favorite : Icons.favorite_border,
+                          size: 14),
+                      label: Text('$upvoteCount suka'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: hasUpvoted
+                            ? CommunityStyles.ink
+                            : CommunityStyles.pill,
+                        foregroundColor:
+                            hasUpvoted ? Colors.white : CommunityStyles.ink,
+                        textStyle: CommunityStyles.body
+                            .copyWith(fontWeight: FontWeight.w600),
                       ),
-                    )
-                  else
-                    _DetailCount(
-                      text: '$upvoteCount suka',
-                      background: CommunityStyles.ink,
-                      foreground: Colors.white,
-                      icon: Icons.favorite_border,
                     ),
+                  ),
                   TextButton(
                     onPressed: onShowComments,
                     style: TextButton.styleFrom(
@@ -386,48 +392,6 @@ class _FoodHackContent extends StatelessWidget {
               const SizedBox(height: 18),
               comments,
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailCount extends StatelessWidget {
-  const _DetailCount({
-    required this.text,
-    required this.background,
-    required this.foreground,
-    this.icon,
-  });
-
-  final String text;
-  final Color background;
-  final Color foreground;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration:
-          ShapeDecoration(color: background, shape: const StadiumBorder()),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Text.rich(
-          TextSpan(children: [
-            if (icon != null)
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Icon(icon, size: 14, color: foreground),
-                ),
-              ),
-            TextSpan(text: text),
-          ]),
-          style: CommunityStyles.body.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w600,
           ),
         ),
       ),
