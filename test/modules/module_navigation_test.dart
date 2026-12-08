@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SurpriseBagPage), findsOneWidget);
-    expect(find.text('Katalog paket'), findsOneWidget);
+    expect(find.text('Cari nama paket atau makanan'), findsOneWidget);
   });
 
   testWidgets('Drawer membuka kelima halaman dan kembali ke Beranda',
