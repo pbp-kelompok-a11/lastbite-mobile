@@ -31,6 +31,7 @@ final List<AppModule> appModules = [
     icon: Icons.receipt_long_outlined,
     pic: 'Salwa Alyani Naznin',
     pageBuilder: (_) => const OrderPage(),
+    hasOwnBottomNav: true,
   ),
   AppModule(
     id: 'merchant_store',

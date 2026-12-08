@@ -10,6 +10,7 @@ class AppModule {
     this.description = '',
     this.pic = '',
     required this.pageBuilder,
+    this.hasOwnBottomNav = false,
   });
 
   /// ID unik, dipakai untuk menandai menu aktif di drawer.
@@ -28,4 +29,6 @@ class AppModule {
 
   /// Setiap modul wajib memiliki halaman utama sendiri.
   final WidgetBuilder pageBuilder;
+
+  final bool hasOwnBottomNav;
 }

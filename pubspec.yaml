@@ -28,6 +28,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/order/
+    - assets/home/
     - assets/fonts/dm_serif_display/OFL.txt
     - assets/fonts/plus_jakarta_sans/OFL.txt
   fonts:

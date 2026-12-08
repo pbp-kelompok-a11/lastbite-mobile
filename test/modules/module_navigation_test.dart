@@ -12,8 +12,6 @@ import 'package:lastbite_mobile/widgets/app_drawer.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../helpers/test_app.dart';
-
 class _EmptyFeedRequest extends CookieRequest {
   @override
   Future<dynamic> get(String url) async => {
@@ -24,15 +22,20 @@ class _EmptyFeedRequest extends CookieRequest {
 }
 
 void main() {
-  testWidgets('Beranda menampilkan semua modul dan bisa membuka modul',
+  testWidgets('Beranda menampilkan menu bawah dan bisa membuka modul',
       (tester) async {
-    await tester.pumpWidget(wrapTestApp(const HomePage()));
+    await tester.pumpWidget(Provider<CookieRequest>(
+      create: (_) => _EmptyFeedRequest(),
+      child: const MaterialApp(home: HomePage()),
+    ));
+    await tester.pumpAndSettle();
 
-    for (final module in appModules) {
-      expect(find.text(module.title), findsWidgets);
+    // Menu bawah untuk Guest sesuai Figma.
+    for (final label in ['Beranda', 'Paket', 'Toko', 'Komunitas']) {
+      expect(find.text(label), findsOneWidget);
     }
 
-    await tester.tap(find.text(appModules.first.title).first);
+    await tester.tap(find.text('Paket'));
     await tester.pumpAndSettle();
 
     expect(find.byType(SurpriseBagPage), findsOneWidget);

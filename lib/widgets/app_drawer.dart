@@ -5,10 +5,11 @@ import 'package:provider/provider.dart';
 import '../auth/services/auth_service.dart';
 import '../core/app_navigator.dart';
 import '../modules/app_module.dart';
+import '../modules/merchant_store/widgets/merchant_styles.dart';
 import '../modules/module_registry.dart';
 
-/// Drawer yang dipakai di Beranda dan semua halaman modul.
-/// Isi menu modul diambil dari [appModules].
+/// Panel akun dan menu yang dipakai di Beranda dan semua halaman modul.
+/// Dibuka dari tombol profil. Isi menu modul diambil dari [appModules].
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key, required this.currentId});
 
@@ -32,86 +33,229 @@ class AppDrawer extends StatelessWidget {
     AuthService.logout(context);
   }
 
+  void _login(BuildContext context) {
+    Navigator.of(context).pop(); // tutup drawer
+    AuthService.openLogin(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return Drawer(
+      backgroundColor: MerchantStyles.cream,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
+      ),
       child: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-              color: colorScheme.primaryContainer,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.restaurant,
-                    size: 40,
-                    color: colorScheme.onPrimaryContainer,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'LastBite',
-                    style: textTheme.titleLarge?.copyWith(
-                      color: colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.bold,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: _AccountCard(request: request),
+            ),
+                        Expanded(
+              // SingleChildScrollView (bukan ListView) supaya semua menu
+              // selalu dibangun, walau panel pendek karena ada bar bawah.
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _DrawerTile(
+                      icon: Icons.home_outlined,
+                      title: 'Beranda',
+                      selected: currentId == AppNavigator.homeId,
+                      onTap: () => _openHome(context),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Halo, ${AuthService.username(request)}',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onPrimaryContainer,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+                      child: Text(
+                        'MODUL',
+                        style: MerchantStyles.body.copyWith(
+                          color: MerchantStyles.muted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    for (final module in appModules)
+                      _DrawerTile(
+                        icon: module.icon,
+                        title: module.title,
+                        subtitle: module.description,
+                        selected: currentId == module.id,
+                        onTap: () => _openModule(context, module),
+                      ),
+                  ],
+                ),
               ),
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.home_outlined),
-                    title: const Text('Beranda'),
-                    selected: currentId == AppNavigator.homeId,
-                    onTap: () => _openHome(context),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-                    child: Text('Modul'),
-                  ),
-                  for (final module in appModules)
-                    ListTile(
-                      leading: Icon(module.icon),
-                      title: Text(module.title),
-                      selected: currentId == module.id,
-                      onTap: () => _openModule(context, module),
-                    ),
-                ],
+            const Divider(height: 1, color: MerchantStyles.line),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: _DrawerTile(
+                icon: request.loggedIn ? Icons.logout : Icons.login,
+                title: request.loggedIn ? 'Logout' : 'Masuk',
+                danger: request.loggedIn,
+                onTap: () => request.loggedIn
+                    ? _logout(context)
+                    : _login(context),
               ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: Icon(request.loggedIn ? Icons.logout : Icons.login),
-              title: Text(request.loggedIn ? 'Logout' : 'Masuk'),
-              onTap: () {
-                if (request.loggedIn) {
-                  _logout(context);
-                } else {
-                  final navigator = Navigator.of(context);
-                  navigator.pop();
-                  AuthService.openLogin(context);
-                }
-              },
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Kartu hijau tua di atas panel: logo, sapaan, dan peran akun.
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({required this.request});
+
+  final CookieRequest request;
+
+  String get _roleLabel {
+    if (!request.loggedIn) return 'Guest';
+    return switch (request.jsonData['role']) {
+      'merchant' => 'Merchant',
+      'customer' => 'Customer',
+      _ => 'Pengguna',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: MerchantStyles.ink,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: MerchantStyles.action,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.eco_outlined,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'LastBite',
+                style: MerchantStyles.body.copyWith(
+                  color: MerchantStyles.cream,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Satu baris saja supaya kartu tetap pendek dan menu punya ruang.
+          Text(
+            'Halo, ${AuthService.username(request)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MerchantStyles.heading.copyWith(
+              color: MerchantStyles.cream,
+              fontSize: 22,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: MerchantStyles.lime,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              _roleLabel,
+              style: MerchantStyles.body.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu baris menu di panel. Menu aktif diberi latar lime.
+class _DrawerTile extends StatelessWidget {
+  const _DrawerTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle = '',
+    this.selected = false,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool danger;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? MerchantStyles.closed : MerchantStyles.ink;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: ListTile(
+        onTap: onTap,
+        selected: selected,
+        selectedTileColor: MerchantStyles.lime,
+        selectedColor: MerchantStyles.ink,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: selected ? MerchantStyles.cream : MerchantStyles.pill,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 19, color: color),
+        ),
+        title: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: MerchantStyles.body.copyWith(
+            color: color,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: subtitle.isEmpty
+            ? null
+            : Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MerchantStyles.body.copyWith(
+                  color: MerchantStyles.muted,
+                  fontSize: 11,
+                ),
+              ),
       ),
     );
   }

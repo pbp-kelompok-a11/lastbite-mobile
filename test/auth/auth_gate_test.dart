@@ -34,6 +34,9 @@ class _SessionRequest extends CookieRequest {
   Future<dynamic> logout(String url) async => {'message': 'Logout berhasil!'};
 }
 
+/// Judul kartu hijau di Beranda Guest.
+const _guestHero = 'Good food deserves a second chance.';
+
 Widget _app(CookieRequest request) => Provider<CookieRequest>.value(
       value: request,
       child: const MaterialApp(home: AuthGate()),
@@ -45,10 +48,10 @@ void main() {
     await tester.pumpWidget(_app(_SessionRequest()));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('Halo, Guest!'), findsOneWidget);
+    expect(find.text(_guestHero), findsOneWidget);
     expect(find.byType(LoginPage), findsNothing);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Masuk'));
+    await tester.tap(find.byTooltip('Masuk'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsOneWidget);
     await tester.tap(find.text('Belum punya akun? Daftar'));
@@ -70,15 +73,15 @@ void main() {
     );
     await tester.pumpWidget(_app(request));
     await tester.pumpAndSettle();
-    expect(find.text('Halo, customer!'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Masuk'), findsNothing);
+    expect(find.textContaining('customer.'), findsOneWidget);
+    expect(find.byTooltip('Masuk'), findsNothing);
 
     tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Logout'));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('Halo, Guest!'), findsOneWidget);
+    expect(find.text(_guestHero), findsOneWidget);
     expect(request.loggedIn, isFalse);
   });
 
@@ -91,7 +94,7 @@ void main() {
     await tester.pumpWidget(_app(request));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('Halo, Guest!'), findsOneWidget);
+    expect(find.text(_guestHero), findsOneWidget);
     expect(request.loggedIn, isFalse);
   });
 
@@ -100,7 +103,7 @@ void main() {
     await tester.pumpWidget(_app(request));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('Halo, Guest!'), findsOneWidget);
+    expect(find.text(_guestHero), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
