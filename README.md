@@ -23,7 +23,7 @@ Merchant dapat menjual kelebihan makanan layak konsumsi tersebut dengan harga di
   Mengelola alur pemesanan Surprise Bag dari awal reservasi hingga selesai. Merchant dapat memperbarui status pesanan (Pending, Ready to Pickup, Completed) dan memverifikasi pengambilan makanan dengan kode pickup unik. Customer dapat memantau riwayat pesanan aktif dan membatalkan pesanan yang belum diproses.
 
 - Modul Merchant Store (Fathir Atha Rizki Tasril):
-  Mengelola profil toko mitra, mencakup informasi gerai, jam operasional, kontak, dan alamat. Modul ini juga menampilkan direktori lokasi toko terdekat menggunakan geocoding peta, serta menyediakan fitur daftar toko favorit (wishlist) bagi customer.
+  Mengelola profil toko mitra (nama, deskripsi, alamat, jam operasional, kontak, dan foto). Merchant dapat membuat, mengedit, menonaktifkan, dan menghapus profil tokonya. Pengguna dapat mencari toko di direktori, menyaring berdasarkan radius 1/3/5 km dan toko yang sedang buka, mengganti lokasi pencarian dengan mengetik alamat (geocoding Nominatim) atau GPS, serta melihat toko di peta OpenStreetMap. Customer dapat menyimpan toko ke wishlist, melihat Surprise Bag yang tersedia di setiap toko, dan memberi rating bintang 1–5.
 
 - Modul Community (Azzam Zawawi Al Rasyid):
   Menampung konten komunitas pengguna, yang terdiri dari ulasan toko setelah menyelesaikan pesanan (verified review) dan artikel tips penanganan makanan surplus (food hack), dilengkapi dengan fitur apresiasi upvote.
@@ -49,7 +49,7 @@ Aplikasi mobile Flutter terhubung dengan situs web backend Django pada PWS melal
 | Autentikasi | `POST /api/auth/login/`, `POST /api/auth/register/`, `POST /api/auth/logout/`, `GET /api/auth/me/` |
 | Surprise Bag | `GET /api/surprise-bags/`, `GET /api/surprise-bags/catalog/`, `GET /api/surprise-bags/options/`, `GET /api/surprise-bags/<uuid>/`, `POST /api/surprise-bags/<uuid>/wishlist/`, `GET /api/surprise-bags/mine/`, `POST /api/surprise-bags/`, `POST /api/surprise-bags/<uuid>/edit/`, `POST /api/surprise-bags/<uuid>/stock/`, `POST /api/surprise-bags/<uuid>/toggle-active/`, `POST /api/surprise-bags/<uuid>/delete/` |
 | Order | `GET /api/orders/` |
-| Merchant Store | `GET /api/merchant-stores/` |
+| Merchant Store | `GET /api/merchant-stores/`, `GET /api/merchant-stores/<id>/`, `POST /api/merchant-stores/<id>/wishlist/`, `POST /api/merchant-stores/<id>/rate/`, `GET /api/merchant-stores/wishlist/`, `GET /api/merchant-stores/geocode/`, `GET /api/merchant-stores/my/`, `POST /api/merchant-stores/my/`, `POST /api/merchant-stores/my/edit/`, `POST /api/merchant-stores/my/toggle-active/`, `POST /api/merchant-stores/my/delete/` |
 | Community | `GET /api/community/food-hacks/`, `GET /api/community/reviews/` |
 | Eco Impact | `GET /api/eco-impact/summary/`, `GET /api/eco-impact/logs/`, `POST /api/eco-impact/logs/create/`, `POST /api/eco-impact/logs/<uuid>/edit/`, `POST /api/eco-impact/logs/<uuid>/delete/` |
 
@@ -125,7 +125,7 @@ flutter test
 ```
 Kedua perintah ini juga dijalankan otomatis oleh GitHub Actions (`.github/workflows/ci.yml`) setiap kali ada push atau Pull Request ke `develop` dan `main`.
 
-## 10. Pengungkapan Penggunaan AI (AI Disclosure)
+## 10. AI Disclosure
 Kelompok A11 memakai alat bantu AI selama pengembangan. Setiap anggota menjelaskan secara terbuka **alat** yang dipakai, **strategi prompt**, **tujuan**, **keterbatasan AI yang ditemukan**, dan **perbaikan manual** yang dilakukan. Semua kode yang masuk ke repositori tetap ditinjau, dijalankan, dan diuji oleh anggota yang bertanggung jawab atas modulnya, lalu digabung melalui Pull Request yang diperiksa otomatis oleh GitHub Actions (`flutter analyze` dan `flutter test`).
 
 ### Modul Surprise Bag (Gde Maharta Putra Wicaksana Ridjasa)
@@ -141,7 +141,7 @@ mengidentifikasi serta menyusun daftar endpoint Django REST Framework (DRF) yang
 3. Panduan Implementasi Kode: Memberikan contoh syntax dan potongan kode yang dibutuhkan dalam pengembangan aplikasi Flutter menggunakan Dart. AI juga membantu menjelaskan fungsi, cara kerja, serta penerapan syntax tersebut agar saya dapat memahami implementasi yang dilakukan, bukan sekadar menyalin kode.
 
 
-**Strategi prompt:** 
+**Strategi prompt:**
 
 Saya memberikan instruksi secara bertahap dengan menjelaskan kebutuhan dan cakupan Modul Surprise Bag terlebih dahulu. Selanjutnya, saya meminta AI untuk menyusun rencana pengerjaan yang mencakup file-file yang diperlukan beserta alur implementasinya.
 
@@ -176,16 +176,32 @@ Seluruh rekomendasi dan potongan kode dari Claude Opus 5.5 ditinjau kembali sebe
 **Verifikasi:** Setelah integrasi, Codex menjalankan `flutter analyze`, `flutter test`, dan pengujian Django secara lokal. Analisis Flutter tidak menemukan masalah, dan **84 tes Flutter serta 227 tes Django lulus**. Skenario Order yang diuji mencakup reservasi, pengembalian stok saat pesanan dibatalkan, dan verifikasi kode pickup.
 
 ### Modul Merchant Store (Fathir Atha Rizki Tasril)
-**Alat:** _(isi)_
+**Alat:** Claude
 
-**Tujuan dan cakupan:** _(isi)_
+**Tujuan dan cakupan:** Saya menggunakan AI sebagai alat bantu dalam proses pengembangan Modul Merchant Store, terutama untuk:
 
-**Strategi prompt:** _(isi)_
+1. **Perencanaan:** Mendiskusikan tahapan pengembangan, kebutuhan teknis, dan pendekatan implementasi agar pengerjaan Modul Merchant Store lebih sistematis.
+2. **Pemahaman Logika:** Memperdalam pemahaman mengenai integrasi Flutter dengan Django, pengelolaan data toko, penggunaan API, serta penerapan logika bisnis seperti pencarian lokasi, filter radius, wishlist, dan pengelolaan profil toko pada aplikasi mobile.
+3. **Eksplorasi Solusi:** Mempertimbangkan berbagai alternatif dalam menyelesaikan permasalahan teknis, termasuk struktur kode, penggunaan widget, pengelolaan state, dan penampilan peta.
+4. **Referensi Implementasi:** Memperoleh referensi syntax, contoh penerapan, serta bantuan penulisan dan penyesuaian kode berdasarkan logika yang telah ditentukan.
+5. **Evaluasi:** Mengidentifikasi potensi kesalahan, memahami penyebab error, dan mempertimbangkan solusi untuk meningkatkan kualitas implementasi.
+
+**Strategi prompt:**
+Pengerjaan modul saya lakukan secara bertahap, dan AI saya libatkan pada setiap tahap sesuai kebutuhan. Sebelum berdiskusi dengan AI, saya terlebih dahulu mempelajari modul Merchant Store di versi website, memahami struktur repositori tim, serta mengacu pada desain Figma, kemudian menetapkan fitur, alur penggunaan bagi setiap peran (Guest, Customer, dan Merchant), aturan bisnis, dan hasil akhir yang ingin dicapai. Rancangan tersebut menjadi dasar setiap pertanyaan yang saya ajukan.
+
+AI saya manfaatkan sebagai rekan diskusi untuk menimbang pendekatan teknis yang paling sesuai. Ketika tersedia beberapa pilihan, misalnya dalam menentukan sumber lokasi pencarian atau bentuk navigasi aplikasi, saya mempertimbangkan kecocokannya dengan struktur proyek, kemudahan pemeliharaan kode, dan kebutuhan pengguna sebelum memutuskan pendekatan yang digunakan. Setiap hasil kemudian saya terapkan, jalankan, dan uji sendiri; apabila muncul error atau perilaku yang tidak sesuai, saya menelusuri penyebabnya, mendiskusikannya kembali, lalu melakukan penyesuaian hingga fitur berjalan sebagaimana mestinya.
+
 
 **Keterbatasan AI yang ditemukan dan perbaikan manual:**
-1. _(isi)_
+1. **Pemahaman Konteks:** AI belum sepenuhnya menangkap kebutuhan dan aturan bisnis aplikasi, misalnya pembatasan fitur untuk setiap peran atau keterbatasan `CookieRequest` yang tidak mendukung metode `PATCH` dan `DELETE`. Karena itu, saya menyesuaikan setiap saran agar tetap selaras dengan fungsi Modul Merchant Store.
+2. **Ketepatan Solusi:** Beberapa pendekatan yang ditawarkan AI terasa lebih rumit dari yang dibutuhkan. Saya meninjau ulang pendekatan tersebut dan memilih cara yang lebih sederhana, mudah dibaca, serta mudah dirawat ke depannya.
+3. **Konsistensi Proyek:** Tidak semua saran AI langsung cocok dengan struktur repositori, desain Figma, maupun komponen yang sudah dibuat anggota lain, seperti modul Order yang telah memiliki navigasi bawah sendiri. Dalam hal ini, aturan proyek dan kesepakatan kelompok tetap menjadi pegangan utama saya.
+4. **Keterbatasan Validasi:** Kode yang disarankan AI tidak selalu berjalan sesuai harapan ketika dijalankan, contohnya beberapa test yang gagal atau data yang tidak termuat di Flutter web akibat pengaturan CORS. Oleh sebab itu, setiap hasil saya jalankan dan uji kembali, lalu saya perbaiki hingga perilakunya sesuai kebutuhan pengguna.
 
-**Verifikasi:** _(isi)_
+**Verifikasi:**
+Untuk memastikan modul berjalan dengan benar, saya meninjau kembali kesesuaian logika bisnis dengan kebutuhan setiap peran, membandingkan tampilan aplikasi dengan desain Figma, serta mencoba seluruh fitur secara langsung sebagai Guest, Customer, dan Merchant. Pengujian otomatis juga saya jalankan melalui `flutter analyze`, `flutter test`, dan unit test Django (`python manage.py test merchant_store`), kemudian saya mencocokkan data di aplikasi dengan data yang tampil di website.
+
+Selama pengembangan, AI berperan sebagai sumber referensi dan alat bantu teknis. Adapun penetapan kebutuhan, pemilihan pendekatan, penilaian hasil, hingga keputusan akhir implementasi sepenuhnya berada di tangan saya.
 
 ### Modul Community (Azzam Zawawi Al Rasyid)
 
