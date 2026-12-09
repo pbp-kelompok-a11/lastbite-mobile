@@ -16,6 +16,7 @@ import '../widgets/eco_trend_chart.dart';
 import '../models/impact_log.dart';
 import 'eco_history_page.dart';
 import 'eco_log_form_page.dart';
+import '../../../auth/screens/login_page.dart';
 
 
 /// Halaman utama Dashboard Eco Impact (Impact Journal & Green Wallet).
@@ -47,6 +48,15 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
 
   /// Mengambil data ringkasan Eco Impact dari backend Django sesuai periode aktif.
   Future<void> _loadSummary() async {
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      setState(() {
+        _summary = null;
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      return;
+    }
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -154,6 +164,69 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                 onPeriodChanged: _onPeriodChanged,
               ),
               const SizedBox(height: 16),
+              if (!context.watch<CookieRequest>().loggedIn)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: EcoImpactTheme.cardDecoration(),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: EcoImpactTheme.softGreen,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.lock_outline_rounded,
+                          color: EcoImpactTheme.primaryGreen,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Silakan login terlebih dahulu',
+                        style: EcoImpactTheme.sectionTitle,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Masuk dengan akun Customer untuk melihat statistik dampak dan mencatat penyelamatan makananmu.',
+                        style: EcoImpactTheme.bodyMuted,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: FilledButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const LoginPage(),
+                              ),
+                            );
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: EcoImpactTheme.primaryGreen,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Masuk sekarang',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_isLoading)
               if (_isLoading)
                 const EcoLoadingView()
               else if (_errorMessage != null)
