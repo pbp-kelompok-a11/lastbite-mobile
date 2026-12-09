@@ -11,6 +11,8 @@ import '../widgets/eco_period_filter.dart';
 import '../widgets/eco_state_views.dart';
 import 'eco_log_detail_page.dart';
 import 'eco_log_form_page.dart';
+import '../../../widgets/app_bottom_nav.dart';
+import '../../../widgets/app_drawer.dart';
 
 /// Halaman daftar riwayat catatan Eco Impact berdasarkan periode yang dipilih.
 class EcoHistoryPage extends StatefulWidget {
@@ -101,9 +103,13 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
       child: Scaffold(
         backgroundColor: EcoImpactTheme.pageBackground,
         appBar: AppHeader(
-          title: 'Eco Impact',
-          showAccount: false,
-          onBack: () => Navigator.pop(context, _hasChanged),
+            title: 'Eco Impact',
+            onBack: () => Navigator.pop(context, _hasChanged),
+        ),
+        drawer: const AppDrawer(currentId: 'eco_impact'),
+        bottomNavigationBar: const AppBottomNav(
+            currentId: 'eco_impact',
+            reopenCurrent: true,
         ),
         body: SafeArea(
           child: RefreshIndicator(
