@@ -1,5 +1,7 @@
 # LastBite Mobile App
 
+[Video Promosi Aplikasi](https://drive.google.com/file/d/1fHN2oINpdRfEsIq6-rtH-tOdgyAMXLVu/view?usp=drivesdk)
+
 ## 1. Nama dan NPM Anggota Kelompok
 Kelompok A11:
 - Salwa Alyani Naznin (2506622802)
@@ -160,16 +162,18 @@ Dalam proses integrasi dengan backend, saya memberikan konteks mengenai pengguna
 Seluruh rekomendasi dan potongan kode dari Claude Opus 5.5 ditinjau kembali sebelum digunakan. Saya memeriksa kesesuaian struktur file, syntax, serta implementasi integrasi API dengan kebutuhan Modul Surprise Bag. Selain itu, hasil pengerjaan diperiksa melalui analisis kode menggunakan flutter analyze dan pengujian menggunakan flutter test untuk membantu mengidentifikasi potensi kesalahan. Keputusan akhir mengenai penggunaan, penyesuaian, dan perbaikan kode tetap dilakukan secara manual oleh saya.
 
 ### Modul Order (Salwa Alyani Naznin)
-**Alat:** _(nama alat dan model, misalnya ChatGPT GPT-x / Claude / Gemini / GitHub Copilot)_
+**Alat:** OpenAI Codex.
 
-**Tujuan dan cakupan:** _(bagian apa yang dibantu AI: desain halaman, logika reservasi, mencari penyebab error, pengujian, dll.)_
+**Tujuan dan cakupan:** Saya menggunakan AI untuk meminta arahan tentang alur Modul Order, mulai dari reservasi Surprise Bag, pembatalan pesanan, hingga verifikasi kode pickup oleh merchant. AI juga membantu menulis dan menyesuaikan kode Flutter dan Django, menyelaraskan tampilan dengan desain Figma, serta menjalankan pengujian.
 
-**Strategi prompt:** _(cara memberi konteks dan instruksi ke AI)_
+**Strategi prompt:** Saya memberi konteks secara bertahap. Pertama, saya meminta AI memeriksa struktur repo Flutter dan Django agar Modul Order mengikuti pola yang dipakai tim. Setelah alur utama dibuat, saya memberikan tautan Figma dan mengarahkan AI untuk menyesuaikan layar reservasi, pesanan aktif, detail pickup, dan verifikasi merchant. Menjelang penggabungan ke branch `develop`, saya menyampaikan perubahan dari anggota tim dan meminta AI memeriksa apakah Modul Order perlu disesuaikan.
 
 **Keterbatasan AI yang ditemukan dan perbaikan manual:**
-1. _(contoh: kode dari AI tidak sesuai respons API, lalu diperbaiki dengan ...)_
 
-**Verifikasi:** _(cara memastikan kode benar: pengujian otomatis, uji coba langsung, pemeriksaan kode)_
+1. **Kesesuaian dengan desain Figma.** Tampilan awal yang dibuat AI masih mengikuti tema bawaan aplikasi. Setelah mengecek hasilnya, saya memberikan kembali tautan Figma dan mengarahkan AI untuk menyesuaikan layar Modul Order dengan desain kelompok.
+2. **Kesesuaian dengan perubahan tim.** Setelah mendapat informasi dari anggota tim tentang perbaikan tampilan foto di Chrome dan konfigurasi CORS di Django, saya meminta AI mengecek integrasinya. AI kemudian menyesuaikan cara foto Surprise Bag dimuat di halaman reservasi dan menguji ulang hasil penggabungan.
+
+**Verifikasi:** Setelah integrasi, Codex menjalankan `flutter analyze`, `flutter test`, dan pengujian Django secara lokal. Analisis Flutter tidak menemukan masalah, dan **84 tes Flutter serta 227 tes Django lulus**. Skenario Order yang diuji mencakup reservasi, pengembalian stok saat pesanan dibatalkan, dan verifikasi kode pickup.
 
 ### Modul Merchant Store (Fathir Atha Rizki Tasril)
 **Alat:** _(isi)_
