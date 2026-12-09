@@ -188,16 +188,37 @@ Seluruh rekomendasi dan potongan kode dari Claude Opus 5.5 ditinjau kembali sebe
 **Verifikasi:** _(isi)_
 
 ### Modul Community (Azzam Zawawi Al Rasyid)
-**Alat:** _(isi)_
 
-**Tujuan dan cakupan:** _(isi)_
+**Alat:** OpenAI ChatGPT dan OpenAI Codex.
 
-**Strategi prompt:** _(isi)_
+**Tujuan dan cakupan:**
+
+Saya menggunakan AI sebagai alat bantu dalam proses pengembangan Modul Community, terutama untuk:
+
+1. **Perencanaan:** Mendiskusikan tahapan pengembangan, kebutuhan teknis, dan pendekatan implementasi agar pengerjaan lebih sistematis.
+2. **Pemahaman Logika:** Memperdalam pemahaman mengenai integrasi Flutter dengan Django, pengelolaan data, penggunaan API, serta penerapan logika bisnis pada aplikasi mobile.
+3. **Eksplorasi Solusi:** Mempertimbangkan berbagai alternatif dalam menyelesaikan permasalahan teknis, termasuk struktur kode, penggunaan widget, dan pengelolaan state.
+4. **Referensi Implementasi:** Memperoleh referensi syntax, contoh penerapan, serta bantuan penulisan dan penyesuaian kode berdasarkan logika yang telah ditentukan.
+5. **Evaluasi:** Mengidentifikasi potensi kesalahan, memahami penyebab error, dan mempertimbangkan solusi untuk meningkatkan kualitas implementasi.
+
+**Strategi prompt:**
+
+Saya memberikan konteks dan pertanyaan secara bertahap sesuai dengan kebutuhan pengembangan. Sebelum memasuki tahap implementasi, saya terlebih dahulu menentukan fitur, alur penggunaan, logika bisnis, dan hasil yang ingin dicapai.
+
+AI digunakan sebagai sarana diskusi untuk mempertimbangkan pendekatan teknis yang sesuai dengan kebutuhan tersebut. Apabila terdapat beberapa alternatif solusi, saya mengevaluasi kesesuaiannya dengan struktur proyek, keterbacaan kode, dan kebutuhan pengguna sebelum menentukan pendekatan yang akan digunakan.
 
 **Keterbatasan AI yang ditemukan dan perbaikan manual:**
-1. _(isi)_
 
-**Verifikasi:** _(isi)_
+1. **Pemahaman Konteks:** AI tidak selalu memahami keseluruhan logika bisnis dan kebutuhan aplikasi. Oleh karena itu, saya melakukan penyesuaian terhadap rekomendasi yang diberikan agar tetap sesuai dengan fungsionalitas Modul Community.
+2. **Ketepatan Solusi:** Pendekatan yang disarankan AI terkadang lebih kompleks daripada yang diperlukan. Saya mengevaluasi kembali pendekatan tersebut dengan mengutamakan kesederhanaan, keterbacaan, dan kemudahan pemeliharaan kode.
+3. **Konsistensi Proyek:** Rekomendasi AI tidak selalu sesuai dengan struktur repositori, rancangan desain, dan komponen yang telah tersedia. Saya menjadikan ketentuan proyek dan hasil diskusi kelompok sebagai acuan dalam menentukan penyesuaian.
+4. **Keterbatasan Validasi:** Solusi yang diberikan AI belum tentu menghasilkan perilaku aplikasi yang sesuai dengan kebutuhan pengguna. Oleh karena itu, hasil implementasi perlu diperiksa dan diuji kembali.
+
+**Verifikasi:**
+
+Verifikasi dilakukan melalui pemeriksaan kesesuaian logika bisnis, evaluasi tampilan, uji coba fungsionalitas, serta pengujian menggunakan `flutter analyze`, `flutter test`, dan pengujian Django.
+
+AI digunakan sebagai referensi dan alat bantu teknis selama proses pengembangan, sedangkan penentuan kebutuhan, pemilihan solusi, evaluasi hasil, dan keputusan akhir implementasi tetap menjadi tanggung jawab saya.
 
 ### Modul Eco Impact (Khayla Syafira Ardiasih)
 **Alat:** _(isi)_
