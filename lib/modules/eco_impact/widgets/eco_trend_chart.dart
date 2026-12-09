@@ -24,72 +24,74 @@ class EcoTrendChart extends StatelessWidget {
             '6 bulan terakhir · estimasi kg CO2',
             style: EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
           ),
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 112,
-            child: trends.isEmpty
-                ? Center(
-                    child: Text(
-                      'Belum ada data tren bulanan',
-                      style: EcoImpactTheme.bodyMuted,
-                    ),
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: trends.map((item) {
-                      final bool hasValue = item.carbonKg > 0;
-                      // Pastikan batang yang bernilai > 0 tetap terlihat minimal 14px
-                      final double barHeight = hasValue
-                          ? (item.percent.clamp(16, 100) / 100.0) * 76.0
-                          : 8.0;
+          if (!trends.any((trend) => trend.carbonKg > 0)) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Grafik akan muncul setelah ada catatan penyelamatan makanan.',
+              style: EcoImpactTheme.bodyMuted,
+            ),
+          ] else ...[
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 112,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: trends.map((item) {
+                  final bool hasValue = item.carbonKg > 0;
+                  // Pastikan batang yang bernilai > 0 tetap terlihat minimal 14px
+                  final double barHeight = hasValue
+                      ? (item.percent.clamp(16, 100) / 100.0) * 76.0
+                      : 8.0;
 
-                      return Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            if (hasValue)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Text(
-                                  EcoImpactTheme.formatDecimalId(item.carbonKg),
-                                  style: const TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: EcoImpactTheme.primaryGreen,
-                                  ),
-                                ),
-                              ),
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 280),
-                              width: 24,
-                              height: barHeight,
-                              decoration: BoxDecoration(
-                                color: hasValue
-                                    ? EcoImpactTheme.primaryGreen
-                                    : EcoImpactTheme.inactiveBar,
-                                borderRadius: BorderRadius.circular(8),
+                  return Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (hasValue)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              EcoImpactTheme.formatDecimalId(item.carbonKg),
+                              style: const TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: EcoImpactTheme.primaryGreen,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              item.label,
-                              style: EcoImpactTheme.bodyMuted.copyWith(
-                                fontSize: 11,
-                                fontWeight: hasValue
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: hasValue
-                                    ? EcoImpactTheme.textPrimary
-                                    : EcoImpactTheme.textMuted,
-                              ),
-                            ),
-                          ],
+                          ),
+                        AnimatedContainer(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 280),
+                          width: 24,
+                          height: barHeight,
+                          decoration: BoxDecoration(
+                            color: hasValue
+                                ? EcoImpactTheme.primaryGreen
+                                : EcoImpactTheme.inactiveBar,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                      );
-                    }).toList(),
-                  ),
-          ),
+                        const SizedBox(height: 8),
+                        Text(
+                          item.label,
+                          style: EcoImpactTheme.bodyMuted.copyWith(
+                            fontSize: 11,
+                            fontWeight:
+                                hasValue ? FontWeight.w600 : FontWeight.w400,
+                            color: hasValue
+                                ? EcoImpactTheme.textPrimary
+                                : EcoImpactTheme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
         ],
       ),
     );

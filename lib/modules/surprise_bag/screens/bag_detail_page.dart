@@ -249,8 +249,10 @@ class _BagDetailPageState extends State<BagDetailPage> {
         ].join(' · '),
         style: muted,
       ),
-      const SizedBox(height: 14),
-      BagPhoto(url: bag.imageUrl, height: 210, radius: 17),
+      if (bag.imageUrl?.isNotEmpty == true) ...[
+        const SizedBox(height: 14),
+        BagPhoto(url: bag.imageUrl, height: 196, radius: 17),
+      ],
       const SizedBox(height: 14),
       Wrap(
         spacing: 10,

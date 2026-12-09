@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../auth/services/auth_service.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/app_header.dart';
 import '../models/impact_summary.dart';
@@ -16,8 +17,6 @@ import '../widgets/eco_trend_chart.dart';
 import '../models/impact_log.dart';
 import 'eco_history_page.dart';
 import 'eco_log_form_page.dart';
-import '../../../auth/screens/login_page.dart';
-
 
 /// Halaman utama Dashboard Eco Impact (Impact Journal & Green Wallet).
 /// Menampilkan ringkasan metrik periode, grafik tren karbon, level gamifikasi,
@@ -63,7 +62,6 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
     });
 
     try {
-      final request = context.read<CookieRequest>();
       final service = EcoImpactService(request);
       final summary = await service.fetchSummary(period: _selectedPeriod);
       if (!mounted) return;
@@ -124,47 +122,47 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loggedIn = context.watch<CookieRequest>().loggedIn;
     return Scaffold(
       backgroundColor: EcoImpactTheme.pageBackground,
-        appBar: AppHeader(
-          title: 'Eco Impact',
-          actions: [
-            if (_summary != null)
-              IconButton(
-                onPressed: _shareAchievement,
-                tooltip: 'Bagikan pencapaian',
-                icon: const Icon(Icons.share_outlined, size: 20),
-                style: IconButton.styleFrom(
-                  backgroundColor: EcoImpactTheme.softGreen,
-                  foregroundColor: EcoImpactTheme.darkGreen,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13),
-                  ),
+      appBar: AppHeader(
+        title: 'Eco Impact',
+        actions: [
+          if (loggedIn && _summary != null)
+            IconButton(
+              onPressed: _shareAchievement,
+              tooltip: 'Bagikan pencapaian',
+              icon: const Icon(Icons.share_outlined, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: EcoImpactTheme.softGreen,
+                foregroundColor: EcoImpactTheme.darkGreen,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
+      ),
       drawer: const AppDrawer(currentId: 'eco_impact'),
       body: SafeArea(
         child: RefreshIndicator(
           color: EcoImpactTheme.primaryGreen,
           onRefresh: _loadSummary,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: EcoImpactTheme.pagePadding(context),
             children: [
               const Text('Eco Impact', style: EcoImpactTheme.displayTitle),
-              const SizedBox(height: 4),
-              Text(
-                _subtitleText(_summary),
-                style: EcoImpactTheme.bodyMuted,
-              ),
+              if (loggedIn) ...[
+                const SizedBox(height: 4),
+                Text(_subtitleText(_summary), style: EcoImpactTheme.bodyMuted),
+                const SizedBox(height: 16),
+                EcoPeriodFilter(
+                  selectedPeriod: _selectedPeriod,
+                  onPeriodChanged: _onPeriodChanged,
+                ),
+              ],
               const SizedBox(height: 16),
-              EcoPeriodFilter(
-                selectedPeriod: _selectedPeriod,
-                onPeriodChanged: _onPeriodChanged,
-              ),
-              const SizedBox(height: 16),
-              if (!context.watch<CookieRequest>().loggedIn)
+              if (!loggedIn)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
@@ -198,16 +196,8 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                       const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
-                        height: 46,
                         child: FilledButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const LoginPage(),
-                              ),
-                            );
-                          },
+                          onPressed: () => AuthService.openLogin(context),
                           style: FilledButton.styleFrom(
                             backgroundColor: EcoImpactTheme.primaryGreen,
                             shape: RoundedRectangleBorder(
@@ -227,7 +217,6 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                   ),
                 )
               else if (_isLoading)
-              if (_isLoading)
                 const EcoLoadingView()
               else if (_errorMessage != null)
                 EcoErrorView(

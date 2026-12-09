@@ -94,17 +94,17 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
       child: Scaffold(
         backgroundColor: EcoImpactTheme.pageBackground,
         appBar: AppHeader(
-            title: 'Eco Impact',
-            onBack: () => Navigator.pop(context, _hasModified),
+          title: 'Eco Impact',
+          onBack: () => Navigator.pop(context, _hasModified),
         ),
         drawer: const AppDrawer(currentId: 'eco_impact'),
         bottomNavigationBar: const AppBottomNav(
-            currentId: 'eco_impact',
-            reopenCurrent: true,
+          currentId: 'eco_impact',
+          reopenCurrent: true,
         ),
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: EcoImpactTheme.pagePadding(context),
             children: [
               Text(_log.foodName, style: EcoImpactTheme.displayTitle),
               const SizedBox(height: 4),
@@ -148,57 +148,58 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
               const SizedBox(height: 16),
               if (_log.isOrder) ...[
                 Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: EcoImpactTheme.cardDecoration(),
-                    child: Row(
-                        children: [
-                        const Icon(
-                            Icons.lock_outline_rounded,
-                            size: 18,
-                            color: EcoImpactTheme.textMuted,
+                  padding: const EdgeInsets.all(14),
+                  decoration: EcoImpactTheme.cardDecoration(),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: EcoImpactTheme.textMuted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Catatan otomatis mengikuti pesanan yang telah selesai dan tidak dapat diubah.',
+                          style:
+                              EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                            child: Text(
-                            'Catatan otomatis mengikuti pesanan yang telah selesai dan tidak dapat diubah.',
-                            style: EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
-                            ),
-                        ),
-                        ],
-                    ),
-                    ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 8),
                 InkWell(
-                    onTap: () {
-                        for (final module in appModules) {
-                        if (module.id == 'order') {
-                            AppNavigator.openModule(Navigator.of(context), module);
-                            break;
-                        }
-                        }
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
+                  onTap: () {
+                    for (final module in appModules) {
+                      if (module.id == 'order') {
+                        AppNavigator.openModule(Navigator.of(context), module);
+                        break;
+                      }
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
                         Text(
-                        'Lihat pesanan',
-                        style: EcoImpactTheme.sectionTitle.copyWith(
+                          'Lihat pesanan',
+                          style: EcoImpactTheme.sectionTitle.copyWith(
                             fontSize: 14,
                             color: EcoImpactTheme.primaryGreen,
-                        ),
+                          ),
                         ),
                         const Icon(
-                        Icons.chevron_right_rounded,
-                        color: EcoImpactTheme.primaryGreen,
+                          Icons.chevron_right_rounded,
+                          color: EcoImpactTheme.primaryGreen,
                         ),
-                    ],
+                      ],
                     ),
+                  ),
                 ),
-                ),
-            ] else
+              ] else
                 Row(
                   children: [
                     Expanded(

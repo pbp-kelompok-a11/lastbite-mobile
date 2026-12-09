@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_theme.dart';
+
 /// Header untuk Beranda, modul, dan halaman detail LastBite.
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppHeader({
@@ -23,9 +25,9 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   final bool enabled;
   final List<Widget> actions;
 
-  static const _background = Color(0xFFFFFEFA);
-  static const _ink = Color(0xFF123F32);
-  static const _pill = Color(0xFFE8F2DD);
+  static const _background = AppTheme.creamBackground;
+  static const _ink = AppTheme.inkColor;
+  static const _pill = AppTheme.tint;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -35,6 +37,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     final buttonStyle = IconButton.styleFrom(
       backgroundColor: _pill,
       foregroundColor: _ink,
+      minimumSize: const Size.square(44),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
     );
     final hasBack = onBack != null || Navigator.canPop(context);

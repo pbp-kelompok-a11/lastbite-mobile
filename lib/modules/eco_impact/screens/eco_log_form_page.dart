@@ -9,7 +9,6 @@ import '../services/eco_impact_service.dart';
 import '../widgets/eco_impact_theme.dart';
 import '../../../widgets/app_drawer.dart';
 
-
 /// Halaman formulir untuk menambah catatan manual baru atau mengubah catatan lama.
 class EcoLogFormPage extends StatefulWidget {
   final ImpactLog? existingLog;
@@ -125,17 +124,17 @@ class _EcoLogFormPageState extends State<EcoLogFormPage> {
 
     return Scaffold(
       backgroundColor: EcoImpactTheme.pageBackground,
-        appBar: AppHeader(
+      appBar: AppHeader(
         title: 'Eco Impact',
         enabled: !_isSubmitting,
         onBack: () => Navigator.pop(context),
-    ),
-    drawer: const AppDrawer(currentId: 'eco_impact'),
+      ),
+      drawer: const AppDrawer(currentId: 'eco_impact'),
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: EcoImpactTheme.pagePadding(context),
             children: [
               Text(title, style: EcoImpactTheme.displayTitle),
               const SizedBox(height: 4),

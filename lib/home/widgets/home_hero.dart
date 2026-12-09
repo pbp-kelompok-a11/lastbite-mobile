@@ -19,7 +19,7 @@ class HomeHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: MerchantStyles.ink,
         borderRadius: BorderRadius.circular(20),
@@ -28,20 +28,10 @@ class HomeHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'LASTBITE / DEPOK',
-            style: MerchantStyles.body.copyWith(
-              color: MerchantStyles.lime,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
             title,
             style: MerchantStyles.heading.copyWith(
               color: MerchantStyles.cream,
-              fontSize: 32,
+              fontSize: 30,
               height: 1.1,
             ),
           ),
@@ -50,7 +40,7 @@ class HomeHero extends StatelessWidget {
             subtitle,
             style: MerchantStyles.body.copyWith(
               color: MerchantStyles.cream,
-              fontSize: 13,
+              fontSize: 14,
             ),
           ),
           const SizedBox(height: 14),
@@ -58,11 +48,11 @@ class HomeHero extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             child: Image.asset(
               homeHeroImage,
-              height: 160,
+              height: 100,
               fit: BoxFit.cover,
               // Tetap rapi walau file foto belum ditambahkan.
               errorBuilder: (context, error, stackTrace) => Container(
-                height: 160,
+                height: 100,
                 color: MerchantStyles.action,
                 alignment: Alignment.center,
                 child: const Icon(

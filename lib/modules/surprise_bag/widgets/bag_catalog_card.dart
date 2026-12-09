@@ -43,7 +43,10 @@ class BagCatalogCard extends StatelessWidget {
               children: [
                 Stack(
                   children: [
-                    BagPhoto(url: bag.imageUrl, height: 150),
+                    BagPhoto(
+                      url: bag.imageUrl,
+                      height: bag.imageUrl?.isNotEmpty == true ? 150 : 76,
+                    ),
                     if (hasDiscount)
                       Positioned(
                         top: 8,
@@ -154,7 +157,7 @@ class BagPhoto extends StatelessWidget {
     final source = url;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: source == null
+      child: source == null || source.isEmpty
           ? placeholder
           : Image.network(
               source,

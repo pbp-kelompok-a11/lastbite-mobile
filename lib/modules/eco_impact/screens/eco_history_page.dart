@@ -103,20 +103,20 @@ class _EcoHistoryPageState extends State<EcoHistoryPage> {
       child: Scaffold(
         backgroundColor: EcoImpactTheme.pageBackground,
         appBar: AppHeader(
-            title: 'Eco Impact',
-            onBack: () => Navigator.pop(context, _hasChanged),
+          title: 'Eco Impact',
+          onBack: () => Navigator.pop(context, _hasChanged),
         ),
         drawer: const AppDrawer(currentId: 'eco_impact'),
         bottomNavigationBar: const AppBottomNav(
-            currentId: 'eco_impact',
-            reopenCurrent: true,
+          currentId: 'eco_impact',
+          reopenCurrent: true,
         ),
         body: SafeArea(
           child: RefreshIndicator(
             color: EcoImpactTheme.primaryGreen,
             onRefresh: _loadLogs,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+              padding: EcoImpactTheme.pagePadding(context),
               children: [
                 const Text(
                   'Riwayat dampak',

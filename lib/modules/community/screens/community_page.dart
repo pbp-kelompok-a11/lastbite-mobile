@@ -402,17 +402,17 @@ class _CommunityIntro extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: CommunityStyles.ink,
+          color: CommunityStyles.pill,
           borderRadius: BorderRadius.circular(17),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isMerchant ? 'Community LastBite' : 'Bagikan cara baikmu.',
+              isMerchant ? 'Cerita dari tokomu' : 'Food Hack dan ulasan',
               style: CommunityStyles.heading.copyWith(
-                color: CommunityStyles.cream,
-                fontSize: 32,
+                color: CommunityStyles.ink,
+                fontSize: 26,
                 height: 1.08,
               ),
             ),
@@ -420,9 +420,9 @@ class _CommunityIntro extends StatelessWidget {
             Text(
               isMerchant
                   ? 'Bagikan Food Hack dan tanggapi ulasan tokomu.'
-                  : 'Temukan Food Hack dan baca ulasan dari pembeli.',
+                  : 'Cari ide mengolah makanan dan baca pengalaman pembeli.',
               style: CommunityStyles.body.copyWith(
-                color: CommunityStyles.cream,
+                color: CommunityStyles.muted,
               ),
             ),
           ],

@@ -61,7 +61,16 @@ void main() {
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsOneWidget);
-    await tester.tap(find.text('Belum punya akun? Daftar'));
+    final registerLink = find.text('Belum punya akun? Daftar').hitTestable();
+    await tester.scrollUntilVisible(
+      registerLink,
+      120,
+      scrollable: find.descendant(
+        of: find.byType(LoginPage),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.tap(registerLink);
     await tester.pumpAndSettle();
     expect(find.byType(RegisterPage), findsOneWidget);
 

@@ -208,13 +208,19 @@ class _HomePageState extends State<HomePage> {
         spacing: 8,
         runSpacing: 8,
         children: [
+          if (!isMerchant)
+            MerchantPill(
+              label: 'Jelajahi paket',
+              selected: true,
+              onTap: () => _openModule('surprise_bag'),
+            ),
           MerchantPill(
             label: 'Toko terdekat',
-            selected: true,
             onTap: () => _openModule('merchant_store'),
           ),
           if (isMerchant)
-            MerchantPill(label: 'Kelola toko', onTap: _openManageStore)
+            MerchantPill(
+                label: 'Kelola toko', selected: true, onTap: _openManageStore)
           else
             MerchantPill(label: 'Wishlist', onTap: _openWishlist),
         ],

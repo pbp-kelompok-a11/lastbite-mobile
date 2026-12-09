@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../auth/screens/account_page.dart';
 import '../auth/services/auth_service.dart';
 import '../core/app_navigator.dart';
+import '../core/app_theme.dart';
 import '../modules/app_module.dart';
 import '../modules/merchant_store/widgets/merchant_styles.dart';
 import '../modules/module_registry.dart';
@@ -232,7 +233,7 @@ class _DrawerTile extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         selected: selected,
-        selectedTileColor: MerchantStyles.lime,
+        selectedTileColor: AppTheme.navigationSelected,
         selectedColor: MerchantStyles.ink,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 10),

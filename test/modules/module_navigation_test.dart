@@ -78,6 +78,8 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
+    expect(find.text('Silakan login terlebih dahulu'), findsOneWidget);
+    expect(find.text('Minggu'), findsNothing);
     await tester.tap(find.byTooltip('Menu akun dan modul'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Beranda'));
@@ -126,6 +128,8 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }
+    expect(find.text('Makanan diselamatkan'), findsOneWidget);
+    expect(find.text('Silakan login terlebih dahulu'), findsNothing);
   });
 
   for (final module in appModules) {

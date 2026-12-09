@@ -203,6 +203,7 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
                               SliverToBoxAdapter(
                                 child: _PageLink(
                                   title: 'Buka Wishlist',
+                                  icon: Icons.favorite_border,
                                   onTap: _openWishlist,
                                 ),
                               ),
@@ -210,6 +211,7 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
                               SliverToBoxAdapter(
                                 child: _PageLink(
                                   title: 'Kelola toko',
+                                  icon: Icons.storefront_outlined,
                                   onTap: _openManageStore,
                                 ),
                               ),
@@ -356,25 +358,31 @@ class _MerchantStorePageState extends State<MerchantStorePage> {
 /// Tautan ke halaman lain: "Buka Wishlist" (customer)
 /// atau "Kelola toko" (merchant).
 class _PageLink extends StatelessWidget {
-  const _PageLink({required this.title, required this.onTap});
+  const _PageLink(
+      {required this.title, required this.icon, required this.onTap});
 
   final String title;
+  final IconData icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        title,
-        style: MerchantStyles.body.copyWith(fontWeight: FontWeight.w700),
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: MerchantStyles.pill,
+        borderRadius: MerchantStyles.cardRadius,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: Icon(icon, color: MerchantStyles.ink),
+          title: Text(
+            title,
+            style: MerchantStyles.body.copyWith(fontWeight: FontWeight.w700),
+          ),
+          trailing: const Icon(Icons.chevron_right, color: MerchantStyles.ink),
+          onTap: onTap,
+        ),
       ),
-      trailing: const Icon(
-        Icons.chevron_right,
-        size: 20,
-        color: MerchantStyles.ink,
-      ),
-      onTap: onTap,
     );
   }
 }

@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/app_theme.dart';
+
 /// Warna, huruf, dan dekorasi modul Surprise Bag.
 /// Palet sama dengan website LastBite (navbar_lb.css) dan desain Figma.
 abstract final class BagStyles {
   static const maxWidth = 560.0;
   static const horizontalPadding = 20.0;
 
-  static const green = Color(0xFF20805B);
-  static const ink = Color(0xFF123F32);
-  static const muted = Color(0xFF606B65);
-  static const cream = Color(0xFFFFFEFA);
-  static const line = Color(0xFFE2E7DF);
-  static const pill = Color(0xFFE8F2DD);
-  static const lime = Color(0xFFDFF078);
-  static const danger = Color(0xFFA14B3B);
+  static const green = AppTheme.seedColor;
+  static const ink = AppTheme.inkColor;
+  static const muted = AppTheme.muted;
+  static const cream = AppTheme.creamBackground;
+  static const line = AppTheme.borderColor;
+  static const pill = AppTheme.tint;
+  static const lime = AppTheme.accent;
+  static const danger = AppTheme.danger;
 
   static const heading = TextStyle(fontFamily: 'DM Serif Display', color: ink);
   static const body = TextStyle(

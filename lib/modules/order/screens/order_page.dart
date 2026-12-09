@@ -157,7 +157,7 @@ class _OrderListState extends State<_OrderList> {
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
             children: [
               if (!widget.isMerchant) ...[
-                const Text('Sampai jumpa\ndi toko.', style: orderTitle),
+                const Text('Pesanan saya', style: orderTitle),
                 const SizedBox(height: 16),
               ],
               Wrap(
@@ -196,11 +196,15 @@ class _OrderListState extends State<_OrderList> {
                     child: const Text('Muat ulang pesanan')),
               ],
               if (!loading && !snapshot.hasError && orders.isEmpty)
-                Text(
+                OrderPanel(
+                  color: orderPill,
+                  child: Text(
                     _filter == _OrderFilter.history
                         ? 'Belum ada riwayat pesanan.'
                         : 'Belum ada pesanan pada status ini.',
-                    style: orderBody),
+                    style: orderBody,
+                  ),
+                ),
               if (!loading && !snapshot.hasError)
                 for (final order in orders) ...[
                   OrderCard(
@@ -224,12 +228,14 @@ class _OrderListState extends State<_OrderList> {
                   ],
                   const SizedBox(height: 16),
                 ],
-              if (!widget.isMerchant && _filter == _OrderFilter.active)
-                TextButton(
+              if (!widget.isMerchant && _filter == _OrderFilter.active) ...[
+                const SizedBox(height: 12),
+                OrderButton(
+                  'Reservasi Surprise Bag',
                   onPressed: () =>
                       _open(ReservationPage(api: _api), booking: true),
-                  child: const Text('Reservasi Surprise Bag'),
                 ),
+              ],
             ],
           ),
         );

@@ -3,6 +3,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_navigator.dart';
+import '../core/app_theme.dart';
 import '../modules/merchant_store/screens/manage_store_page.dart';
 import '../modules/merchant_store/widgets/merchant_styles.dart';
 import '../modules/module_registry.dart';
@@ -121,7 +122,7 @@ class AppBottomNav extends StatelessWidget {
     final request = context.watch<CookieRequest>();
     return Container(
       decoration: const BoxDecoration(
-        color: MerchantStyles.cream,
+        color: Colors.white,
         border: Border(top: BorderSide(color: MerchantStyles.line)),
       ),
       child: SafeArea(
@@ -175,15 +176,16 @@ class _NavButton extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? MerchantStyles.lime : Colors.transparent,
+          color: selected ? AppTheme.navigationSelected : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(entry.icon, size: 20, color: MerchantStyles.ink),
                   const SizedBox(height: 4),

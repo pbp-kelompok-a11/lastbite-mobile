@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme.dart';
 import '../../widgets/app_header.dart';
 
 abstract final class AccountStyle {
-  static const ink = Color(0xFF1C3C32);
-  static const action = Color(0xFF30664F);
-  static const muted = Color(0xFF596861);
-  static const cream = Color(0xFFFFFDF8);
-  static const line = Color(0xFFDFE5DB);
-  static const tint = Color(0xFFE8F1DE);
+  static const ink = AppTheme.inkColor;
+  static const action = AppTheme.seedColor;
+  static const muted = AppTheme.muted;
+  static const cream = AppTheme.creamBackground;
+  static const line = AppTheme.borderColor;
+  static const tint = AppTheme.tint;
   static const width = 520.0;
   static const gutter = 20.0;
 
@@ -78,16 +79,29 @@ class AccountScaffold extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(
                     AccountStyle.gutter, 20, AccountStyle.gutter, 24),
                 children: [
-                  Semantics(
-                      header: true,
-                      child: Text(title, style: AccountStyle.heading)),
-                  if (subtitle case final value?) ...[
-                    const SizedBox(height: 7),
-                    Text(value,
-                        style: AccountStyle.body
-                            .copyWith(color: AccountStyle.muted)),
-                  ],
-                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: AccountStyle.tint,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(title, style: AccountStyle.heading),
+                        ),
+                        if (subtitle case final value?) ...[
+                          const SizedBox(height: 8),
+                          Text(value,
+                              style: AccountStyle.body
+                                  .copyWith(color: AccountStyle.muted)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   ...children,
                 ],
               ),

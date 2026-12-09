@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/app_theme.dart';
+
 import '../../../widgets/app_bottom_nav.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/app_header.dart';
 
-const orderInk = Color(0xff1f4d39);
-const orderGreen = Color(0xff2f694f);
-const orderCream = Color(0xfffffefa);
-const orderPill = Color(0xffedf3e9);
-const orderLime = Color(0xffdff078);
-const orderLine = Color(0xffdee5da);
-const orderMuted = Color(0xff69736a);
+const orderInk = AppTheme.inkColor;
+const orderGreen = AppTheme.seedColor;
+const orderCream = AppTheme.creamBackground;
+const orderPill = AppTheme.tint;
+const orderLime = AppTheme.accent;
+const orderLine = AppTheme.borderColor;
+const orderMuted = AppTheme.muted;
 
 const orderBody = TextStyle(
   fontFamily: 'Plus Jakarta Sans',

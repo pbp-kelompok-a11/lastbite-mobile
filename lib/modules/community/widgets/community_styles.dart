@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/app_theme.dart';
+
 String formatCommunityDate(DateTime date, {bool includeYear = true}) {
   const months = [
     'Jan',
@@ -25,16 +27,16 @@ abstract final class CommunityStyles {
   static const maxWidth = 560.0;
   static const horizontalPadding = 20.0;
 
-  static const ink = Color(0xFF123F32);
-  static const action = Color(0xFF30664F);
-  static const muted = Color(0xFF606B65);
-  static const cream = Color(0xFFFFFEFA);
-  static const line = Color(0xFFE2E7DF);
-  static const pill = Color(0xFFE8F2DD);
+  static const ink = AppTheme.inkColor;
+  static const action = AppTheme.seedColor;
+  static const muted = AppTheme.muted;
+  static const cream = AppTheme.creamBackground;
+  static const line = AppTheme.borderColor;
+  static const pill = AppTheme.tint;
   static const foodHack = Color(0xFFFCF0E0);
   static const review = Color(0xFFFFF1CC);
   static const rating = Color(0xFF795418);
-  static const selectedNavigation = Color(0xFFDFF078);
+  static const selectedNavigation = AppTheme.accent;
 
   static const heading = TextStyle(
     fontFamily: 'DM Serif Display',

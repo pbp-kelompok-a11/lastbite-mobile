@@ -33,7 +33,7 @@ class FeaturedBagCard extends StatelessWidget {
                     StorePhoto(
                       url: bag.imageUrl,
                       width: double.infinity,
-                      height: 150,
+                      height: bag.imageUrl?.isNotEmpty == true ? 124 : 64,
                       radius: 12,
                       icon: Icons.shopping_bag_outlined,
                     ),
