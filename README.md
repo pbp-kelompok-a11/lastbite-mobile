@@ -59,7 +59,7 @@ Base URL: https://fathir-atha-lastbite-pbp-kelompok-a11.pws.cs.ui.ac.id
 https://www.figma.com/design/04UhvXiCAE6hriMhXMqpQ1/LastBite-Flutter?node-id=0-1&t=My08NJVPuwsQ7UiV-1
 
 ## 7. Tautan APK
-(Akan ditambahkan setelah rilis Checkpoint 1)
+(https://github.com/pbp-kelompok-a11/lastbite-mobile/releases/latest/download/lastbite.apk)
 
 ## 8. Sumber Dataset
 Aplikasi **tidak memakai data statis** di dalam Flutter. Semua data dibaca dan ditulis melalui endpoint Django REST Framework, lalu disimpan di basis data situs web LastBite (PostgreSQL di PWS, SQLite saat dijalankan lokal). Kelompok **tidak memakai dataset eksternal** (misalnya Kaggle). Data awal dibuat sendiri (fiktif) agar aplikasi bisa langsung dicoba, kemudian bertambah dari aktivitas pengguna.
