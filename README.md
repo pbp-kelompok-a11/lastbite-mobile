@@ -237,13 +237,20 @@ Verifikasi dilakukan melalui pemeriksaan kesesuaian logika bisnis, evaluasi tamp
 AI digunakan sebagai referensi dan alat bantu teknis selama proses pengembangan, sedangkan penentuan kebutuhan, pemilihan solusi, evaluasi hasil, dan keputusan akhir implementasi tetap menjadi tanggung jawab saya.
 
 ### Modul Eco Impact (Khayla Syafira Ardiasih)
-**Alat:** _(isi)_
+**Alat:** Google Antigravity
 
-**Tujuan dan cakupan:** _(isi)_
+**Tujuan dan cakupan:** Menggunakan AI secara terbatas sebagai referensi teknis pada beberapa bagian pendukung, seperti draf awal struktur parsing model JSON (`ImpactLog` dan `ImpactSummary`), referensi implementasi grafik batang mandiri tanpa library eksternal, serta draf awal kasus uji unit dan widget. 
 
-**Strategi prompt:** _(isi)_
+**Strategi prompt:** Meminta referensi secara modular dan terpisah untuk bagian spesifik saja, lalu membandingkan hasilnya secara manual dengan `CONTRIBUTING.md`, `AppHeader`, `AppBottomNav`, dan endpoint DRF di proyek web sebelum diterapkan.
 
 **Keterbatasan AI yang ditemukan dan perbaikan manual:**
-1. _(isi)_
+1. **Duplikasi `AppBottomNav` akibat `ModuleShell`:** Referensi awal AI menambahkan `bottomNavigationBar: AppBottomNav` langsung di `EcoImpactPage`, menyebabkan test navigasi gagal (`Bad state: Too many elements`) karena `AppNavigator.openModule` sudah otomatis membungkus halaman utama modul dengan `ModuleShell`. Saya menghapusnya secara manual dari `EcoImpactPage` dan hanya memasangnya pada sub-halaman (`EcoHistoryPage` dan `EcoLogDetailPage` dengan `reopenCurrent: true`).
+2. **Overflow `RenderFlex` pada layar kecil (`320px`, `textScaler: 2`):** Draf widget filter periode menggunakan `Row`, sehingga meluber 93 pixel ke kanan saat diuji pada layar sempit di `module_navigation_test.dart`. Saya mengubahnya secara manual menjadi `Wrap` agar tombol `Minggu` dan `Bulan` responsif.
+3. **Ketidaksesuaian palet warna dan header dengan Figma:** Draf UI yang dihasilkan AI awalnya memakai palet hijau dan `AppBar` standar yang tidak selaras dengan komponen bersama aplikasi. Saya menyesuaikannya secara manual menggunakan `AppHeader`, `MerchantStyles` (`#FFFEFA`, `#1E6B50`, `#123F32`, `#E8F2DD`), serta menambahkan kartu level gamifikasi yang selaras.
+4. **Penanganan mode Guest memunculkan error server mentah:** Pada draf awal, `EcoImpactPage` tetap menembak endpoint API meskipun pengguna belum login, sehingga memunculkan pesan error mentah (`Data autentikasi tidak diberikan`). Saya menambahkan pengecekan `!request.loggedIn` di halaman agar menampilkan ajakan login yang ramah.
+5. **Layar kosong (*blank state*) saat transisi sesi Customer:** Setelah menambahkan pengecekan login, muncul kondisi di mana indikator loading berhenti sementara `_summary` belum terisi setelah sesi login aktif. Saya menambahkan pemicu muat ulang otomatis dan fallback `EcoLoadingView` secara manual agar layar tidak pernah kosong.
+6. **Proteksi imutabilitas log Order dan navigasi silang:** Draf awal halaman detail tidak membedakan alur aksi antara log `order` dan `manual`. Saya memastikan tombol `Edit catatan` dan `Hapus catatan` hanya tampil untuk log `manual`, serta menambahkan tautan *Lihat pesanan* ke modul Order khusus untuk log otomatis.
+7. **Kesalahan parsing `DecimalField` dan struktur endpoint DRF (`eco_impact/api.py`):** Draf serializer dan API DRF menghasilkan angka desimal bertipe string yang rawan error casting di Dart serta sempat memicu `NameError` akibat penempatan helper dan import `timezone`. Saya menambahkan helper konversi `_parseDouble` di Dart dan merapikan struktur `eco_impact/api.py` hingga seluruh test Django lolos.
+8. **Pelanggaran aturan linter Flutter:** Beberapa kode referensi AI memicu peringatan `flutter analyze` (`prefer_final_fields`, `duplicate_import`). Saya melakukan audit manual dan membersihkannya hingga `flutter analyze` bebas peringatan.
 
-**Verifikasi:** _(isi)_
+**Verifikasi:** Menguji seluruh endpoint DRF di Django menggunakan `./venv/bin/python manage.py test eco_impact api`, memastikan `flutter analyze` menghasilkan *No issues found*, menjalankan seluruh `flutter test` (termasuk unit test model, widget test Eco Impact, dan test navigasi lintas modul), serta menguji alur CRUD dan sinkronisasi data langsung di Chrome.

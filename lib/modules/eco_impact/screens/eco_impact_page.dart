@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../auth/services/auth_service.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/app_header.dart';
+import '../models/impact_log.dart';
 import '../models/impact_summary.dart';
 import '../services/eco_impact_service.dart';
 import '../widgets/eco_impact_theme.dart';
@@ -14,7 +15,6 @@ import '../widgets/eco_metric_grid.dart';
 import '../widgets/eco_period_filter.dart';
 import '../widgets/eco_state_views.dart';
 import '../widgets/eco_trend_chart.dart';
-import '../models/impact_log.dart';
 import 'eco_history_page.dart';
 import 'eco_log_form_page.dart';
 
@@ -122,7 +122,17 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
 
   @override
   Widget build(BuildContext context) {
-    final loggedIn = context.watch<CookieRequest>().loggedIn;
+    final request = context.watch<CookieRequest>();
+    final loggedIn = request.loggedIn;
+    if (request.loggedIn &&
+        _summary == null &&
+        !_isLoading &&
+        _errorMessage == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadSummary();
+      });
+    }
+
     return Scaffold(
       backgroundColor: EcoImpactTheme.pageBackground,
       appBar: AppHeader(
@@ -281,7 +291,8 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                     ),
                   ),
                 ),
-              ],
+              ] else
+                const EcoLoadingView(),
             ],
           ),
         ),
