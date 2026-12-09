@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../../../auth/screens/login_page.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/app_header.dart';
+import '../models/impact_log.dart';
 import '../models/impact_summary.dart';
 import '../services/eco_impact_service.dart';
 import '../widgets/eco_impact_theme.dart';
@@ -13,11 +15,8 @@ import '../widgets/eco_metric_grid.dart';
 import '../widgets/eco_period_filter.dart';
 import '../widgets/eco_state_views.dart';
 import '../widgets/eco_trend_chart.dart';
-import '../models/impact_log.dart';
 import 'eco_history_page.dart';
 import 'eco_log_form_page.dart';
-import '../../../auth/screens/login_page.dart';
-
 
 /// Halaman utama Dashboard Eco Impact (Impact Journal & Green Wallet).
 /// Menampilkan ringkasan metrik periode, grafik tren karbon, level gamifikasi,
@@ -63,7 +62,6 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
     });
 
     try {
-      final request = context.read<CookieRequest>();
       final service = EcoImpactService(request);
       final summary = await service.fetchSummary(period: _selectedPeriod);
       if (!mounted) return;
@@ -124,26 +122,36 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
 
   @override
   Widget build(BuildContext context) {
+    final request = context.watch<CookieRequest>();
+    if (request.loggedIn &&
+        _summary == null &&
+        !_isLoading &&
+        _errorMessage == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadSummary();
+      });
+    }
+
     return Scaffold(
       backgroundColor: EcoImpactTheme.pageBackground,
-        appBar: AppHeader(
-          title: 'Eco Impact',
-          actions: [
-            if (_summary != null)
-              IconButton(
-                onPressed: _shareAchievement,
-                tooltip: 'Bagikan pencapaian',
-                icon: const Icon(Icons.share_outlined, size: 20),
-                style: IconButton.styleFrom(
-                  backgroundColor: EcoImpactTheme.softGreen,
-                  foregroundColor: EcoImpactTheme.darkGreen,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13),
-                  ),
+      appBar: AppHeader(
+        title: 'Eco Impact',
+        actions: [
+          if (_summary != null)
+            IconButton(
+              onPressed: _shareAchievement,
+              tooltip: 'Bagikan pencapaian',
+              icon: const Icon(Icons.share_outlined, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: EcoImpactTheme.softGreen,
+                foregroundColor: EcoImpactTheme.darkGreen,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
+      ),
       drawer: const AppDrawer(currentId: 'eco_impact'),
       body: SafeArea(
         child: RefreshIndicator(
@@ -164,7 +172,7 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                 onPeriodChanged: _onPeriodChanged,
               ),
               const SizedBox(height: 16),
-              if (!context.watch<CookieRequest>().loggedIn)
+              if (!request.loggedIn)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
@@ -227,7 +235,6 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                   ),
                 )
               else if (_isLoading)
-              if (_isLoading)
                 const EcoLoadingView()
               else if (_errorMessage != null)
                 EcoErrorView(
@@ -292,7 +299,8 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
                     ),
                   ),
                 ),
-              ],
+              ] else
+                const EcoLoadingView(),
             ],
           ),
         ),

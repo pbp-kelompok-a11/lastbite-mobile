@@ -1,5 +1,7 @@
 # LastBite Mobile App
 
+[Video Promosi Aplikasi](https://drive.google.com/file/d/1fHN2oINpdRfEsIq6-rtH-tOdgyAMXLVu/view?usp=drivesdk)
+
 ## 1. Nama dan NPM Anggota Kelompok
 Kelompok A11:
 - Salwa Alyani Naznin (2506622802)
@@ -58,3 +60,181 @@ https://www.figma.com/design/04UhvXiCAE6hriMhXMqpQ1/LastBite-Flutter?node-id=0-1
 
 ## 7. Tautan APK
 (Akan ditambahkan setelah rilis Checkpoint 1)
+
+## 8. Sumber Dataset
+Aplikasi **tidak memakai data statis** di dalam Flutter. Semua data dibaca dan ditulis melalui endpoint Django REST Framework, lalu disimpan di basis data situs web LastBite (PostgreSQL di PWS, SQLite saat dijalankan lokal). Kelompok **tidak memakai dataset eksternal** (misalnya Kaggle). Data awal dibuat sendiri (fiktif) agar aplikasi bisa langsung dicoba, kemudian bertambah dari aktivitas pengguna.
+
+| Data | Sumber | Keterangan |
+| --- | --- | --- |
+| Surprise Bag | Migration `surprise_bag/migrations/0004_seed_dummy_bags.py` (repositori Django) | 120 paket fiktif dari 10 merchant dummy (`dummy_merchant_1` s.d. `dummy_merchant_10`). Nama menu, kategori, harga per kategori, diskon 30–48%, jam pickup, stok (±15% sengaja habis), dan status (±10% nonaktif) dibuat acak dengan bilangan awal tetap (`random.Random(42)`) sehingga isinya sama di setiap database. Paket baru ditambahkan merchant lewat aplikasi atau situs web. |
+| Merchant Store | Perintah `python manage.py seed_stores` | 10 toko demo di sekitar Depok/UI (nama, alamat, jam buka, koordinat). Toko asli dibuat merchant melalui aplikasi. |
+| Koordinat toko | [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) | Alamat toko diubah menjadi latitude/longitude (*geocoding*) di server, dipakai untuk peta dan urutan "Terdekat". |
+| Peta | Tile [OpenStreetMap](https://www.openstreetmap.org/copyright) melalui `flutter_map` | © kontributor OpenStreetMap. |
+| Order, Community, Eco Impact | Aktivitas pengguna | Pesanan, ulasan, food hack, dan log dampak dibuat oleh pengguna saat memakai aplikasi/situs web. |
+| Perhitungan Eco Impact | Asumsi internal di `eco_impact/models.py` | 1 porsi ≈ 0,3 kg makanan dan faktor emisi 2,5 kg CO₂ per kg makanan terbuang. Angka ini estimasi untuk edukasi, bukan hasil pengukuran. |
+| Font | [DM Serif Display](https://fonts.google.com/specimen/DM+Serif+Display) dan [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) | Lisensi SIL Open Font License (`assets/fonts/*/OFL.txt`). |
+
+## 9. Cara Menjalankan Aplikasi
+### Prasyarat
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) kanal stable (Dart ≥ 3.5). Cek dengan `flutter doctor`.
+- Emulator Android (Android Studio), HP Android, atau Google Chrome.
+- Git.
+- Opsional, untuk backend lokal: Python 3 dan repositori Django LastBite.
+
+> **Windows:** letakkan Flutter SDK di folder tanpa spasi (misalnya `C:\dev\flutter`). Path yang mengandung spasi seperti `C:\Users\Nama Lengkap\...` membuat proses build gagal.
+
+### Langkah
+```bash
+git clone https://github.com/pbp-kelompok-a11/lastbite-mobile.git
+cd lastbite-mobile
+flutter pub get
+flutter run
+```
+
+### Memilih server Django
+Alamat server diatur di `lib/core/api_config.dart`, jadi tidak perlu mengubah kode.
+
+| Kondisi | Server yang dipakai | Perintah |
+| --- | --- | --- |
+| Mode debug di emulator Android | `http://10.0.2.2:8000` (Django di laptop) | `flutter run` |
+| Mode debug di Chrome | `http://localhost:8000` | `flutter run -d chrome` |
+| Mode debug dengan data PWS | PWS | `flutter run --dart-define=USE_PROD=true` |
+| HP fisik ke Django di laptop | IP laptop | `flutter run --dart-define=BASE_URL=http://<IP-laptop>:8000` |
+| Membuat APK rilis | PWS | `flutter build apk --release` |
+
+### Menjalankan Django secara lokal (opsional)
+Dari folder repositori Django LastBite:
+```bash
+python -m venv env
+env\Scripts\activate          # macOS/Linux: source env/bin/activate
+pip install -r requirements.txt
+python manage.py migrate      # sekaligus mengisi 120 Surprise Bag dummy
+python manage.py seed_stores  # 10 toko demo
+python manage.py runserver 0.0.0.0:8000
+```
+Tanpa file `.env`, Django memakai SQLite lokal (`local.sqlite3`). Untuk HP fisik, tambahkan IP laptop ke `ALLOWED_HOSTS` di `.env` (contoh di `.env.example`).
+
+### Akun untuk mencoba
+- **Customer:** daftar langsung lewat halaman Register di aplikasi.
+- **Merchant:** daftar dengan peran Merchant, atau masuk sebagai merchant dummy `dummy_merchant_1` s.d. `dummy_merchant_10` pada backend lokal (kata sandinya diatur variabel `SEED_MERCHANT_PASSWORD`, lihat migration seed Surprise Bag).
+
+### Pengujian
+```bash
+flutter analyze
+flutter test
+```
+Kedua perintah ini juga dijalankan otomatis oleh GitHub Actions (`.github/workflows/ci.yml`) setiap kali ada push atau Pull Request ke `develop` dan `main`.
+
+## 10. Pengungkapan Penggunaan AI (AI Disclosure)
+Kelompok A11 memakai alat bantu AI selama pengembangan. Setiap anggota menjelaskan secara terbuka **alat** yang dipakai, **strategi prompt**, **tujuan**, **keterbatasan AI yang ditemukan**, dan **perbaikan manual** yang dilakukan. Semua kode yang masuk ke repositori tetap ditinjau, dijalankan, dan diuji oleh anggota yang bertanggung jawab atas modulnya, lalu digabung melalui Pull Request yang diperiksa otomatis oleh GitHub Actions (`flutter analyze` dan `flutter test`).
+
+### Modul Surprise Bag (Gde Maharta Putra Wicaksana Ridjasa)
+**Alat:** Claude Opus 5.5.
+
+**Tujuan dan cakupan:**
+Claude Opus 5.5 digunakan sebagai alat bantu selama proses perencanaan dan pengembangan Modul Surprise Bag. Pemanfaatannya mencakup beberapa aspek berikut:
+1. Perencanaan Struktur Pengerjaan: Membantu menyusun kerangka pengerjaan modul, termasuk mengidentifikasi file-file yang perlu dibuat atau dimodifikasi, pembagian tanggung jawab setiap file, serta urutan pengerjaan agar proses implementasi lebih terstruktur.
+
+2. Identifikasi dan Penyusunan Endpoint API: Membantu
+mengidentifikasi serta menyusun daftar endpoint Django REST Framework (DRF) yang dibutuhkan oleh Modul Surprise Bag. Endpoint tersebut mencakup kebutuhan pengambilan data katalog, pencarian, filter, pengurutan, detail Surprise Bag, pengelolaan paket oleh merchant, hingga fitur wishlist.
+
+3. Panduan Implementasi Kode: Memberikan contoh syntax dan potongan kode yang dibutuhkan dalam pengembangan aplikasi Flutter menggunakan Dart. AI juga membantu menjelaskan fungsi, cara kerja, serta penerapan syntax tersebut agar saya dapat memahami implementasi yang dilakukan, bukan sekadar menyalin kode.
+
+
+**Strategi prompt:** 
+
+Saya memberikan instruksi secara bertahap dengan menjelaskan kebutuhan dan cakupan Modul Surprise Bag terlebih dahulu. Selanjutnya, saya meminta AI untuk menyusun rencana pengerjaan yang mencakup file-file yang diperlukan beserta alur implementasinya.
+
+Dalam proses integrasi dengan backend, saya memberikan konteks mengenai penggunaan Django REST Framework dan meminta AI membantu mengidentifikasi serta mengelompokkan endpoint berdasarkan fungsionalitas yang dibutuhkan oleh modul. Ketika memasuki tahap implementasi, saya memberikan pertanyaan yang lebih spesifik mengenai syntax Dart dan Flutter, kemudian meminta penjelasan mengenai fungsi serta cara penggunaannya. Pendekatan ini dilakukan secara iteratif agar rekomendasi AI tetap relevan dengan kebutuhan pengembangan modul.
+
+
+**Keterbatasan AI yang ditemukan dan perbaikan manual:**
+1. Ketepatan terhadap Instruksi Tugas: Rekomendasi AI tidak selalu secara otomatis mencerminkan seluruh ketentuan dalam panduan tugas. Oleh karena itu, saya tetap menjadikan panduan resmi tugas sebagai acuan utama dan meninjau kembali setiap rekomendasi yang diberikan sebelum menerapkannya.
+
+2. Kesesuaian Implementasi: Struktur pengerjaan maupun solusi yang disarankan AI belum tentu menjadi pendekatan paling sesuai dengan kebutuhan proyek. Saya melakukan evaluasi terhadap setiap saran, menyesuaikan struktur file dan alur implementasi, serta memastikan pengembangan tetap mengikuti arsitektur aplikasi yang telah ditentukan.
+
+3. Potensi Kesalahan Kode: Contoh syntax, potongan kode, maupun penjelasan teknis yang diberikan AI masih berpotensi mengandung kesalahan atau tidak sepenuhnya sesuai dengan konteks kode yang sedang dikerjakan. Oleh karena itu, saya memeriksa kembali setiap implementasi dan melakukan penyesuaian manual agar kode tetap konsisten dengan struktur proyek.
+
+4. Validasi Hasil Akhir: Penjelasan dan pemeriksaan yang diberikan AI tidak sepenuhnya menjamin bahwa seluruh fungsionalitas berjalan sebagaimana mestinya. Saya tetap bertanggung jawab untuk meninjau implementasi, memeriksa kesesuaian integrasi dengan endpoint Django, serta memastikan hasil pengerjaan memenuhi kebutuhan Modul Surprise Bag.
+
+**Verifikasi:** 
+
+Seluruh rekomendasi dan potongan kode dari Claude Opus 5.5 ditinjau kembali sebelum digunakan. Saya memeriksa kesesuaian struktur file, syntax, serta implementasi integrasi API dengan kebutuhan Modul Surprise Bag. Selain itu, hasil pengerjaan diperiksa melalui analisis kode menggunakan flutter analyze dan pengujian menggunakan flutter test untuk membantu mengidentifikasi potensi kesalahan. Keputusan akhir mengenai penggunaan, penyesuaian, dan perbaikan kode tetap dilakukan secara manual oleh saya.
+
+### Modul Order (Salwa Alyani Naznin)
+**Alat:** OpenAI Codex.
+
+**Tujuan dan cakupan:** Saya menggunakan AI untuk meminta arahan tentang alur Modul Order, mulai dari reservasi Surprise Bag, pembatalan pesanan, hingga verifikasi kode pickup oleh merchant. AI juga membantu menulis dan menyesuaikan kode Flutter dan Django, menyelaraskan tampilan dengan desain Figma, serta menjalankan pengujian.
+
+**Strategi prompt:** Saya memberi konteks secara bertahap. Pertama, saya meminta AI memeriksa struktur repo Flutter dan Django agar Modul Order mengikuti pola yang dipakai tim. Setelah alur utama dibuat, saya memberikan tautan Figma dan mengarahkan AI untuk menyesuaikan layar reservasi, pesanan aktif, detail pickup, dan verifikasi merchant. Menjelang penggabungan ke branch `develop`, saya menyampaikan perubahan dari anggota tim dan meminta AI memeriksa apakah Modul Order perlu disesuaikan.
+
+**Keterbatasan AI yang ditemukan dan perbaikan manual:**
+
+1. **Kesesuaian dengan desain Figma.** Tampilan awal yang dibuat AI masih mengikuti tema bawaan aplikasi. Setelah mengecek hasilnya, saya memberikan kembali tautan Figma dan mengarahkan AI untuk menyesuaikan layar Modul Order dengan desain kelompok.
+2. **Kesesuaian dengan perubahan tim.** Setelah mendapat informasi dari anggota tim tentang perbaikan tampilan foto di Chrome dan konfigurasi CORS di Django, saya meminta AI mengecek integrasinya. AI kemudian menyesuaikan cara foto Surprise Bag dimuat di halaman reservasi dan menguji ulang hasil penggabungan.
+
+**Verifikasi:** Setelah integrasi, Codex menjalankan `flutter analyze`, `flutter test`, dan pengujian Django secara lokal. Analisis Flutter tidak menemukan masalah, dan **84 tes Flutter serta 227 tes Django lulus**. Skenario Order yang diuji mencakup reservasi, pengembalian stok saat pesanan dibatalkan, dan verifikasi kode pickup.
+
+### Modul Merchant Store (Fathir Atha Rizki Tasril)
+**Alat:** _(isi)_
+
+**Tujuan dan cakupan:** _(isi)_
+
+**Strategi prompt:** _(isi)_
+
+**Keterbatasan AI yang ditemukan dan perbaikan manual:**
+1. _(isi)_
+
+**Verifikasi:** _(isi)_
+
+### Modul Community (Azzam Zawawi Al Rasyid)
+
+**Alat:** OpenAI ChatGPT dan OpenAI Codex.
+
+**Tujuan dan cakupan:**
+
+Saya menggunakan AI sebagai alat bantu dalam proses pengembangan Modul Community, terutama untuk:
+
+1. **Perencanaan:** Mendiskusikan tahapan pengembangan, kebutuhan teknis, dan pendekatan implementasi agar pengerjaan lebih sistematis.
+2. **Pemahaman Logika:** Memperdalam pemahaman mengenai integrasi Flutter dengan Django, pengelolaan data, penggunaan API, serta penerapan logika bisnis pada aplikasi mobile.
+3. **Eksplorasi Solusi:** Mempertimbangkan berbagai alternatif dalam menyelesaikan permasalahan teknis, termasuk struktur kode, penggunaan widget, dan pengelolaan state.
+4. **Referensi Implementasi:** Memperoleh referensi syntax, contoh penerapan, serta bantuan penulisan dan penyesuaian kode berdasarkan logika yang telah ditentukan.
+5. **Evaluasi:** Mengidentifikasi potensi kesalahan, memahami penyebab error, dan mempertimbangkan solusi untuk meningkatkan kualitas implementasi.
+
+**Strategi prompt:**
+
+Saya memberikan konteks dan pertanyaan secara bertahap sesuai dengan kebutuhan pengembangan. Sebelum memasuki tahap implementasi, saya terlebih dahulu menentukan fitur, alur penggunaan, logika bisnis, dan hasil yang ingin dicapai.
+
+AI digunakan sebagai sarana diskusi untuk mempertimbangkan pendekatan teknis yang sesuai dengan kebutuhan tersebut. Apabila terdapat beberapa alternatif solusi, saya mengevaluasi kesesuaiannya dengan struktur proyek, keterbacaan kode, dan kebutuhan pengguna sebelum menentukan pendekatan yang akan digunakan.
+
+**Keterbatasan AI yang ditemukan dan perbaikan manual:**
+
+1. **Pemahaman Konteks:** AI tidak selalu memahami keseluruhan logika bisnis dan kebutuhan aplikasi. Oleh karena itu, saya melakukan penyesuaian terhadap rekomendasi yang diberikan agar tetap sesuai dengan fungsionalitas Modul Community.
+2. **Ketepatan Solusi:** Pendekatan yang disarankan AI terkadang lebih kompleks daripada yang diperlukan. Saya mengevaluasi kembali pendekatan tersebut dengan mengutamakan kesederhanaan, keterbacaan, dan kemudahan pemeliharaan kode.
+3. **Konsistensi Proyek:** Rekomendasi AI tidak selalu sesuai dengan struktur repositori, rancangan desain, dan komponen yang telah tersedia. Saya menjadikan ketentuan proyek dan hasil diskusi kelompok sebagai acuan dalam menentukan penyesuaian.
+4. **Keterbatasan Validasi:** Solusi yang diberikan AI belum tentu menghasilkan perilaku aplikasi yang sesuai dengan kebutuhan pengguna. Oleh karena itu, hasil implementasi perlu diperiksa dan diuji kembali.
+
+**Verifikasi:**
+
+Verifikasi dilakukan melalui pemeriksaan kesesuaian logika bisnis, evaluasi tampilan, uji coba fungsionalitas, serta pengujian menggunakan `flutter analyze`, `flutter test`, dan pengujian Django.
+
+AI digunakan sebagai referensi dan alat bantu teknis selama proses pengembangan, sedangkan penentuan kebutuhan, pemilihan solusi, evaluasi hasil, dan keputusan akhir implementasi tetap menjadi tanggung jawab saya.
+
+### Modul Eco Impact (Khayla Syafira Ardiasih)
+**Alat:** ChatGPT
+
+**Tujuan dan cakupan:** Menggunakan AI secara terbatas sebagai referensi teknis pada beberapa bagian pendukung, seperti draf awal struktur parsing model JSON (`ImpactLog` dan `ImpactSummary`), referensi implementasi grafik batang mandiri tanpa library eksternal, serta draf awal kasus uji unit dan widget. 
+
+**Strategi prompt:** Meminta referensi secara modular dan terpisah untuk bagian spesifik, lalu membandingkan hasilnya secara manual dengan `CONTRIBUTING.md`, `AppHeader`, `AppBottomNav`, dan endpoint DRF di proyek web sebelum diterapkan.
+
+**Keterbatasan AI yang ditemukan dan perbaikan manual:**
+1. **Duplikasi `AppBottomNav` akibat `ModuleShell`:** Referensi awal AI menambahkan `bottomNavigationBar: AppBottomNav` langsung di `EcoImpactPage`, menyebabkan test navigasi gagal (`Bad state: Too many elements`) karena `AppNavigator.openModule` sudah otomatis membungkus halaman utama modul dengan `ModuleShell`. Saya menghapusnya secara manual dari `EcoImpactPage` dan hanya memasangnya pada sub-halaman (`EcoHistoryPage` dan `EcoLogDetailPage` dengan `reopenCurrent: true`).
+2. **Overflow `RenderFlex` pada layar kecil (`320px`, `textScaler: 2`):** Draf widget filter periode menggunakan `Row`, sehingga meluber 93 pixel ke kanan saat diuji pada layar sempit di `module_navigation_test.dart`. Saya mengubahnya secara manual menjadi `Wrap` agar tombol `Minggu` dan `Bulan` responsif.
+3. **Ketidaksesuaian palet warna dan header dengan Figma:** Draf UI yang dihasilkan AI awalnya memakai palet hijau dan `AppBar` standar yang tidak selaras dengan komponen bersama aplikasi. Saya menyesuaikannya secara manual menggunakan `AppHeader`, `MerchantStyles` (`#FFFEFA`, `#1E6B50`, `#123F32`, `#E8F2DD`), serta menambahkan kartu level gamifikasi yang selaras.
+4. **Penanganan mode Guest memunculkan error server mentah:** Pada draf awal, `EcoImpactPage` tetap menembak endpoint API meskipun pengguna belum login, sehingga memunculkan pesan error mentah (`Data autentikasi tidak diberikan`). Saya menambahkan pengecekan `!request.loggedIn` di halaman agar menampilkan ajakan login yang ramah.
+5. **Layar kosong (*blank state*) saat transisi sesi Customer:** Setelah menambahkan pengecekan login, muncul kondisi di mana indikator loading berhenti sementara `_summary` belum terisi setelah sesi login aktif. Saya menambahkan pemicu muat ulang otomatis dan fallback `EcoLoadingView` secara manual agar layar tidak pernah kosong.
+6. **Proteksi imutabilitas log Order dan navigasi silang:** Draf awal halaman detail tidak membedakan alur aksi antara log `order` dan `manual`. Saya memastikan tombol `Edit catatan` dan `Hapus catatan` hanya tampil untuk log `manual`, serta menambahkan tautan *Lihat pesanan* ke modul Order khusus untuk log otomatis.
+7. **Kesalahan parsing `DecimalField` dan struktur endpoint DRF (`eco_impact/api.py`):** Draf serializer dan API DRF menghasilkan angka desimal bertipe string yang rawan error casting di Dart serta sempat memicu `NameError` akibat penempatan helper dan import `timezone`. Saya menambahkan helper konversi `_parseDouble` di Dart dan merapikan struktur `eco_impact/api.py` hingga seluruh test Django lolos.
+8. **Pelanggaran aturan linter Flutter:** Beberapa kode referensi AI memicu peringatan `flutter analyze` (`prefer_final_fields`, `duplicate_import`). Saya melakukan audit manual dan membersihkannya hingga `flutter analyze` bebas peringatan.
+
+**Verifikasi:** Menguji seluruh endpoint DRF di Django menggunakan `./venv/bin/python manage.py test eco_impact api`, memastikan `flutter analyze` menghasilkan *No issues found*, menjalankan seluruh `flutter test` (termasuk unit test model, widget test Eco Impact, dan test navigasi lintas modul), serta menguji alur CRUD dan sinkronisasi data langsung di Chrome.
