@@ -9,6 +9,10 @@ import '../widgets/eco_delete_bottom_sheet.dart';
 import '../widgets/eco_impact_theme.dart';
 import '../widgets/eco_metric_grid.dart';
 import 'eco_log_form_page.dart';
+import '../../../core/app_navigator.dart';
+import '../../../widgets/app_bottom_nav.dart';
+import '../../../widgets/app_drawer.dart';
+import '../../module_registry.dart';
 
 /// Halaman detail satu catatan ImpactLog.
 /// Memastikan catatan otomatis dari pesanan bersifat read-only (imutabel),
@@ -90,9 +94,13 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
       child: Scaffold(
         backgroundColor: EcoImpactTheme.pageBackground,
         appBar: AppHeader(
-          title: 'Eco Impact',
-          showAccount: false,
-          onBack: () => Navigator.pop(context, _hasModified),
+            title: 'Eco Impact',
+            onBack: () => Navigator.pop(context, _hasModified),
+        ),
+        drawer: const AppDrawer(currentId: 'eco_impact'),
+        bottomNavigationBar: const AppBottomNav(
+            currentId: 'eco_impact',
+            reopenCurrent: true,
         ),
         body: SafeArea(
           child: ListView(
@@ -138,29 +146,59 @@ class _EcoLogDetailPageState extends State<EcoLogDetailPage> {
                 decimalPlaces: 2,
               ),
               const SizedBox(height: 16),
-              if (_log.isOrder)
+              if (_log.isOrder) ...[
                 Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: EcoImpactTheme.cardDecoration(),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 18,
-                        color: EcoImpactTheme.textMuted,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Catatan otomatis mengikuti pesanan yang telah selesai dan tidak dapat diubah.',
-                          style:
-                              EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: EcoImpactTheme.cardDecoration(),
+                    child: Row(
+                        children: [
+                        const Icon(
+                            Icons.lock_outline_rounded,
+                            size: 18,
+                            color: EcoImpactTheme.textMuted,
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                            child: Text(
+                            'Catatan otomatis mengikuti pesanan yang telah selesai dan tidak dapat diubah.',
+                            style: EcoImpactTheme.bodyMuted.copyWith(fontSize: 12),
+                            ),
+                        ),
+                        ],
+                    ),
+                    ),
+                const SizedBox(height: 8),
+                InkWell(
+                    onTap: () {
+                        for (final module in appModules) {
+                        if (module.id == 'order') {
+                            AppNavigator.openModule(Navigator.of(context), module);
+                            break;
+                        }
+                        }
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                        Text(
+                        'Lihat pesanan',
+                        style: EcoImpactTheme.sectionTitle.copyWith(
+                            fontSize: 14,
+                            color: EcoImpactTheme.primaryGreen,
+                        ),
+                        ),
+                        const Icon(
+                        Icons.chevron_right_rounded,
+                        color: EcoImpactTheme.primaryGreen,
+                        ),
                     ],
-                  ),
-                )
-              else
+                    ),
+                ),
+                ),
+            ] else
                 Row(
                   children: [
                     Expanded(

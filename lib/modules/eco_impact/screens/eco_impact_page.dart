@@ -17,6 +17,7 @@ import '../models/impact_log.dart';
 import 'eco_history_page.dart';
 import 'eco_log_form_page.dart';
 
+
 /// Halaman utama Dashboard Eco Impact (Impact Journal & Green Wallet).
 /// Menampilkan ringkasan metrik periode, grafik tren karbon, level gamifikasi,
 /// serta akses menuju riwayat dan pencatatan manual.
@@ -115,18 +116,24 @@ class _EcoImpactPageState extends State<EcoImpactPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: EcoImpactTheme.pageBackground,
-      appBar: AppHeader(
-        title: 'Eco Impact',
-        actions: [
-          if (_summary != null)
-            IconButton(
-              onPressed: _shareAchievement,
-              tooltip: 'Bagikan pencapaian',
-              icon: const Icon(Icons.share_outlined,
-                  color: EcoImpactTheme.primaryGreen),
-            ),
-        ],
-      ),
+        appBar: AppHeader(
+          title: 'Eco Impact',
+          actions: [
+            if (_summary != null)
+              IconButton(
+                onPressed: _shareAchievement,
+                tooltip: 'Bagikan pencapaian',
+                icon: const Icon(Icons.share_outlined, size: 20),
+                style: IconButton.styleFrom(
+                  backgroundColor: EcoImpactTheme.softGreen,
+                  foregroundColor: EcoImpactTheme.darkGreen,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+              ),
+          ],
+        ),
       drawer: const AppDrawer(currentId: 'eco_impact'),
       body: SafeArea(
         child: RefreshIndicator(

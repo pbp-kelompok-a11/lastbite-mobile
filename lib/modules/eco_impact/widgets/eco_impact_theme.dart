@@ -6,16 +6,16 @@ class EcoImpactTheme {
   EcoImpactTheme._();
 
   // Warna utama LastBite Eco Impact
-  static const Color pageBackground = Color(0xFFF9FAF8);
+  static const Color pageBackground = Color(0xFFFFFEFA);
   static const Color cardBackground = Colors.white;
-  static const Color primaryGreen = Color(0xFF1B5E3A);
-  static const Color darkGreen = Color(0xFF14472B);
-  static const Color softGreen = Color(0xFFE7F2EA);
-  static const Color softGreenBorder = Color(0xFFD0E3D5);
-  static const Color cardBorder = Color(0xFFE5EBE6);
+  static const Color primaryGreen = Color(0xFF1E6B50);
+  static const Color darkGreen = Color(0xFF123F32);
+  static const Color softGreen = Color(0xFFE8F2DD);
+  static const Color softGreenBorder = Color(0xFFD0E0C4);
+  static const Color cardBorder = Color(0xFFE2E7DF);
   static const Color inactiveBar = Color(0xFFE9EFEA);
-  static const Color textPrimary = Color(0xFF18241C);
-  static const Color textMuted = Color(0xFF5F6D63);
+  static const Color textPrimary = Color(0xFF123F32);
+  static const Color textMuted = Color(0xFF606B65);
   static const Color dangerRed = Color(0xFFC62828);
   static const Color dangerSoft = Color(0xFFFBEAEA);
 
