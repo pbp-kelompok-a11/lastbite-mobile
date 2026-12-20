@@ -8,6 +8,7 @@ import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_bottom_action.dart';
 import '../widgets/community_post_card.dart';
+import '../widgets/community_feedback.dart';
 import '../widgets/community_styles.dart';
 import '../widgets/merchant_review_reply_sheet.dart';
 
@@ -28,12 +29,20 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
   void initState() {
     super.initState();
     _api = CommunityApi(context.read<CookieRequest>());
+    // Simpan Future di sini supaya build ulang nggak memanggil API berkali-kali.
     _detail = _api.fetchVerifiedReviewDetail(widget.reviewId);
+  }
+
+  void _retry() {
+    // FutureBuilder akan menunggu hasil request yang baru.
+    setState(() {
+      _detail = _api.fetchVerifiedReviewDetail(widget.reviewId);
+    });
   }
 
   Future<void> _openReply(VerifiedReviewDetail detail) async {
     // Django mengirim detail ulasan yang sudah berisi balasan merchant.
-    // Langsung pakai hasilnya supaya kita nggak perlu GET lagi.
+    // Pakai hasilnya langsung supaya nggak perlu mengirim GET lagi.
     final updated = await showModalBottomSheet<VerifiedReviewDetail>(
       context: context,
       isScrollControlled: true,
@@ -47,6 +56,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
             _api.saveMerchantReviewReply(widget.reviewId, content),
       ),
     );
+    // Kalau halaman sudah ditutup atau Merchant batal membalas, abaikan hasilnya.
     if (!mounted || updated == null) return;
     setState(() {
       _detail = Future.value(updated);
@@ -73,7 +83,8 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                 ),
               );
             }
-            if (snapshot.data case final detail?) {
+            final detail = snapshot.data;
+            if (detail != null) {
               return Column(
                 children: [
                   Expanded(child: _ReviewContent(detail: detail)),
@@ -89,33 +100,12 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
               );
             }
 
-            // Kalau ulasannya sudah hilang, tombol Coba lagi nggak ditampilkan.
             final missing = snapshot.error is VerifiedReviewNotFound;
-            return Center(
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.all(CommunityStyles.horizontalPadding),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      missing
-                          ? 'Ulasan terverifikasi tidak ditemukan.'
-                          : 'Detail ulasan gagal dimuat.',
-                      style: CommunityStyles.body,
-                      textAlign: TextAlign.center,
-                    ),
-                    if (!missing)
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _detail =
-                              _api.fetchVerifiedReviewDetail(widget.reviewId);
-                        }),
-                        child: const Text('Coba lagi'),
-                      ),
-                  ],
-                ),
-              ),
+            return CommunityDetailError(
+              message: missing
+                  ? 'Ulasan terverifikasi tidak ditemukan.'
+                  : 'Detail ulasan gagal dimuat.',
+              onRetry: missing ? null : _retry,
             );
           },
         ),
@@ -132,6 +122,11 @@ class _ReviewContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final post = detail.post;
+    final food = detail.foodName;
+    final pickupDate = detail.pickupDate;
+    final reply = detail.merchantReply;
+    final author = detail.merchantReplyAuthor;
+    final updatedAt = detail.merchantReplyUpdatedAt;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -147,12 +142,12 @@ class _ReviewContent extends StatelessWidget {
               isDetail: true,
               // Gabungkan nama makanan dan tanggal ambil kalau datanya tersedia.
               orderSummary: [
-                if (detail.foodName case final food?) food,
-                if (detail.pickupDate case final date?)
-                  'Diambil ${formatCommunityDate(date)}',
+                if (food != null) food,
+                if (pickupDate != null)
+                  'Diambil ${formatCommunityDate(pickupDate)}',
               ].join(' · '),
             ),
-            if (detail.merchantReply case final reply?) ...[
+            if (reply != null) ...[
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: CommunityStyles.card,
@@ -167,14 +162,11 @@ class _ReviewContent extends StatelessWidget {
                             .copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    if (detail.merchantReplyAuthor != null ||
-                        detail.merchantReplyUpdatedAt != null)
+                    if (author != null || updatedAt != null)
                       Text(
                         [
-                          if (detail.merchantReplyAuthor case final author?)
-                            author,
-                          if (detail.merchantReplyUpdatedAt case final date?)
-                            formatCommunityDate(date),
+                          if (author != null) author,
+                          if (updatedAt != null) formatCommunityDate(updatedAt),
                         ].join(' · '),
                         style: CommunityStyles.body.copyWith(
                           color: CommunityStyles.muted,

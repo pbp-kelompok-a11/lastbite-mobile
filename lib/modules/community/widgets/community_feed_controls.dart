@@ -4,7 +4,7 @@ import '../models/community_feed.dart';
 import 'community_styles.dart';
 
 /// Halaman menyimpan filter.
-/// Widget ini meneruskan pilihan kita lewat callback.
+/// Teruskan pilihan pengguna ke halaman lewat callback.
 class CommunityFeedControls extends StatelessWidget {
   const CommunityFeedControls({
     super.key,
@@ -48,6 +48,7 @@ class CommunityFeedControls extends StatelessWidget {
                       },
                     ),
             ),
+            // Tunggu jeda saat mengetik dan langsung cari saat tombol pencarian ditekan.
             onChanged: onSearchChanged,
             onSubmitted: onSearchSubmitted,
           ),
@@ -55,6 +56,7 @@ class CommunityFeedControls extends StatelessWidget {
           Wrap(
             spacing: 8,
             children: [
+              // Setiap jenis postingan di enum otomatis mendapat satu tombol filter.
               for (final type in CommunityFeedType.values)
                 ChoiceChip(
                   label: Text(type.label),

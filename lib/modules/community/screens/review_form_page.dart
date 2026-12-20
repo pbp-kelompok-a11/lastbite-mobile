@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/app_header.dart';
+import '../models/community_form_data.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_bottom_action.dart';
@@ -25,7 +26,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
   bool _preselectSingleOrder = true;
   bool _isSubmitting = false;
   // Kalau koneksi putus, ulasan mungkin sudah masuk.
-  // Muat ulang pesanan dulu supaya kita nggak mengirim ulasan yang sama dua kali.
+  // Muat ulang pesanan dulu supaya ulasan yang sama nggak terkirim dua kali.
   bool _needsOrderReload = false;
   ReviewCreationFailure? _error;
 
@@ -42,7 +43,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     super.dispose();
   }
 
-  // Cek lagi ID pilihan kita di daftar terbaru.
+  // Cari ID pesanan yang dipilih di daftar terbaru.
   // Pesanan yang sudah diulas bisa hilang.
   ReviewableOrder? _selectedOrder(List<ReviewableOrder> orders) {
     // Kalau awalnya cuma ada satu pesanan, langsung pilih pesanan itu.
@@ -90,11 +91,13 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
       _error = null;
     });
     try {
-      final id = await _api.createVerifiedReview(
+      final data = ReviewFormData(
         orderId: order.id,
         rating: rating,
         content: content,
       );
+      // ID dari Django dipakai halaman Community untuk membuka detail ulasan baru.
+      final id = await _api.createVerifiedReview(data);
       if (mounted) Navigator.of(context).pop(id);
     } on ReviewCreationFailure catch (error) {
       // Tampilkan pesan dari Django supaya pengguna tahu apa yang perlu diperbaiki.
@@ -102,6 +105,8 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     } catch (_) {
       if (mounted) {
         setState(() {
+          // Kalau koneksi putus, ulasannya mungkin sudah masuk ke Django.
+          // Periksa lagi daftar pesanan sebelum mengizinkan kirim ulang.
           _needsOrderReload = true;
           _error = const ReviewCreationFailure(
             message:
@@ -122,6 +127,9 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
         final loading = snapshot.connectionState == ConnectionState.waiting;
         final orders = snapshot.data ?? const <ReviewableOrder>[];
         final selected = _selectedOrder(orders);
+        final error = snapshot.error;
+        final orderError =
+            error is ReviewCreationFailure ? error.message : null;
         return PopScope(
           canPop: !_isSubmitting,
           child: Scaffold(
@@ -169,11 +177,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                         )
                       else if (snapshot.hasError) ...[
                         Text(
-                          switch (snapshot.error) {
-                            ReviewCreationFailure(message: final message?) =>
-                              message,
-                            _ => 'Daftar pesanan gagal dimuat.',
-                          },
+                          orderError ?? 'Daftar pesanan gagal dimuat.',
                           style: CommunityStyles.body,
                         ),
                         TextButton(
@@ -202,7 +206,9 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     List<ReviewableOrder> orders,
     ReviewableOrder? selected,
   ) {
-    final error = _error;
+    final orderError = _error?.order;
+    final ratingError = _error?.rating;
+    final submitError = _error?.message;
     return [
       // Kalau harus memilih ulang, tampilkan pilihan meski cuma ada satu pesanan.
       if (orders.length > 1 || selected == null)
@@ -237,8 +243,8 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
         const SizedBox(height: 8),
         _OrderSummary(order: selected),
       ],
-      if (error?.order case final message?) ...[
-        _errorText(context, message),
+      if (orderError != null) ...[
+        _errorText(context, orderError),
         if (selected != null)
           TextButton(
             onPressed: () => _reloadOrders(replaceSelection: true),
@@ -247,7 +253,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
       ],
       const SizedBox(height: 14),
       _buildRatingPicker(),
-      if (error?.rating case final message?) _errorText(context, message),
+      if (ratingError != null) _errorText(context, ratingError),
       const SizedBox(height: 14),
       TextField(
         controller: _content,
@@ -262,7 +268,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           enabledBorder: CommunityStyles.inputBorder,
           fillColor: Colors.white,
           filled: true,
-          errorText: error?.content,
+          errorText: _error?.content,
           errorMaxLines: 3,
         ),
         onChanged: (_) {
@@ -271,8 +277,8 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           }
         },
       ),
-      if (error?.message case final message?) ...[
-        _errorText(context, message),
+      if (submitError != null) ...[
+        _errorText(context, submitError),
         TextButton(
           onPressed: _isSubmitting
               ? null
@@ -283,7 +289,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     ];
   }
 
-  // Kalau kita pilih 4, bintang 1 sampai 4 ikut menyala.
+  // Nyalakan bintang 1 sampai 4 kalau rating yang dipilih adalah 4.
   // Nilai yang dikirim tetap 4.
   Widget _buildRatingPicker() {
     return Wrap(

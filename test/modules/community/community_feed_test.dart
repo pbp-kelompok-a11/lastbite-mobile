@@ -363,6 +363,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Balasan wajib diisi.'), findsOneWidget);
     await tester.enterText(input, 'x' * 2001);
+    await tester.pumpAndSettle();
+    expect(find.text('Balasan wajib diisi.'), findsNothing);
     await tester.tap(send);
     await tester.pumpAndSettle();
     expect(find.text('Balasan maksimal 2.000 karakter.'), findsOneWidget);
@@ -1581,6 +1583,55 @@ void main() {
     expect(positions[1].dx, positions[3].dx);
     expect(positions[0].dx, positions[4].dx);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Refresh komentar tidak menimpa respons suka yang lebih baru',
+      (tester) async {
+    final refresh = Completer<void>();
+    var loads = 0;
+    final post = {..._foodHack('Simpan roti'), 'comment_count': 1};
+    final request = _FeedRequest(
+      (url) async => url.path.endsWith('/food-hacks/1/')
+          ? {...post, 'author_id': 1, 'can_edit': false}
+          : _page([post]),
+      comments: (_) async {
+        loads++;
+        if (loads == 2) await refresh.future;
+        return {
+          'can_comment': true,
+          'results': [
+            _comment(1, 'Tips lama', likeCount: 1),
+            if (loads == 2) _comment(2, 'Tips baru'),
+          ],
+        };
+      },
+      publish: (url, fields) async {
+        if (url.path.endsWith('/1/like/')) {
+          return {'comment_id': 1, 'like_count': 2, 'has_liked': true};
+        }
+        return {'id': 2, 'comment_count': 2};
+      },
+    )..loggedIn = true;
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Tips baru');
+    await tester.tap(find.byTooltip('Kirim komentar'));
+    await tester.pump();
+    await tester.pump();
+    expect(loads, 2);
+
+    // Request daftar sudah berjalan ketika pengguna menekan suka.
+    await tester.tap(find.widgetWithText(FilledButton, '1 suka'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('2 suka'), findsOneWidget);
+    refresh.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Tips baru'), findsOneWidget);
+    expect(find.text('2 suka'), findsOneWidget);
+    expect(find.text('1 suka'), findsNothing);
   });
 
   testWidgets('Suka komentar memakai hasil server dan terkunci per komentar',

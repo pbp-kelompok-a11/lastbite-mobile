@@ -43,6 +43,7 @@ class CommunityPostCard extends StatelessWidget {
     final isReview = post is VerifiedReview;
     final date = formatCommunityDate(post.createdAt, includeYear: _isDetail);
     final score = isReview ? post.rating : null;
+    final comments = post is FoodHack ? post.commentCount : null;
     // Nama toko ikut ditampilkan khusus untuk ulasan.
     final byline = isReview
         ? '${post.author} · ${post.merchantName} · $date'
@@ -82,7 +83,7 @@ class CommunityPostCard extends StatelessWidget {
                     post.title,
                     style: CommunityStyles.heading
                         .copyWith(fontSize: _isDetail ? 32 : 23, height: 1.15),
-                    // Di feed kita batasi judul sampai tiga baris.
+                    // Batasi judul di feed sampai tiga baris.
                     // Di detail tampilkan semuanya.
                     maxLines: _isDetail ? null : 3,
                     overflow: _isDetail ? null : TextOverflow.ellipsis,
@@ -164,7 +165,7 @@ class CommunityPostCard extends StatelessWidget {
                         ),
                         // Angka 0 tetap ditampilkan.
                         // Kalau datanya null, sembunyikan tombol komentar.
-                        if (post.commentCount case final comments?)
+                        if (comments != null)
                           TextButton.icon(
                             onPressed: onComments,
                             icon:

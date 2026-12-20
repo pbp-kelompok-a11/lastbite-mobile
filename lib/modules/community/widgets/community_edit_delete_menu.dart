@@ -25,6 +25,7 @@ class CommunityEditDeleteMenu extends StatelessWidget {
       icon: const Icon(Icons.more_horiz, color: CommunityStyles.muted),
       // Kalau kedua aksi sedang dikunci, menu juga nggak bisa dibuka.
       enabled: onEdit != null || onDelete != null,
+      // Menu cuma meneruskan pilihan ke halaman yang tahu ID postingan atau komentar.
       onSelected: (action) {
         switch (action) {
           case _EditDeleteAction.edit:

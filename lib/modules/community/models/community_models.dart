@@ -1,4 +1,5 @@
 /// Food Hack dan ulasan sama-sama punya judul, isi, penulis, ID, dan tanggal.
+/// Dengan sealed, Dart bisa mengecek apakah semua jenis postingan sudah ditangani di switch.
 sealed class CommunityPost {
   const CommunityPost({
     required this.id,
@@ -8,14 +9,13 @@ sealed class CommunityPost {
     required this.createdAt,
   });
 
-  // Cek post_type dulu supaya kita tahu model mana yang bisa baca data ini.
+  // Cek post_type untuk memilih model yang sesuai.
   // Misalnya, rating cuma ada di ulasan.
   factory CommunityPost.fromJson(Map<String, dynamic> json) {
-    return switch (json['post_type']) {
-      'food_hack' => FoodHack.fromJson(json),
-      'review' => VerifiedReview.fromJson(json),
-      _ => throw const FormatException('Jenis posting Community tidak valid.'),
-    };
+    final type = json['post_type'];
+    if (type == 'food_hack') return FoodHack.fromJson(json);
+    if (type == 'review') return VerifiedReview.fromJson(json);
+    throw const FormatException('Jenis posting Community tidak valid.');
   }
 
   final int id;
@@ -23,6 +23,14 @@ sealed class CommunityPost {
   final String content;
   final String author;
   final DateTime createdAt;
+}
+
+/// Simpan jumlah suka dan status suka pengguna untuk postingan maupun komentar.
+class LikeStatus {
+  const LikeStatus({required this.count, required this.hasLiked});
+
+  final int count;
+  final bool hasLiked;
 }
 
 /// Data Food Hack yang ditampilkan di feed.
@@ -72,6 +80,7 @@ class FoodHackDetail {
 
   factory FoodHackDetail.fromJson(Map<String, dynamic> json) {
     return FoodHackDetail(
+      // Gunakan lagi data yang dibaca oleh kartu feed, lalu tambahkan izin khusus detail.
       post: FoodHack.fromJson(json),
       authorId: json['author_id'] as int,
       commentCount: json['comment_count'] as int,
@@ -152,7 +161,7 @@ class VerifiedReviewDetail {
   final bool canReply;
 }
 
-// Pesanan yang masih bisa dipilih saat kita mau menulis ulasan.
+// Tampilkan hanya pesanan yang masih bisa diulas.
 class ReviewableOrder {
   const ReviewableOrder({
     required this.id,
@@ -164,7 +173,7 @@ class ReviewableOrder {
 
   factory ReviewableOrder.fromJson(Map<String, dynamic> json) {
     return ReviewableOrder(
-      // ID pesanan berupa UUID, jadi tetap kita baca sebagai teks.
+      // Baca ID pesanan sebagai teks karena formatnya UUID.
       id: json['id'] as String,
       foodName: json['food_name'] as String,
       merchantName: json['merchant_name'] as String,

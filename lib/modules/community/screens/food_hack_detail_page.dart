@@ -9,6 +9,7 @@ import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_badge.dart';
 import '../widgets/community_edit_delete_menu.dart';
+import '../widgets/community_feedback.dart';
 import '../widgets/community_styles.dart';
 import '../widgets/food_hack_comments_section.dart';
 import 'food_hack_form_page.dart';
@@ -37,8 +38,8 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   bool _isTogglingUpvote = false;
   late bool _scrollToCommentsAfterLoad = widget.showCommentsOnOpen;
   // Simpan jumlah suka dan komentar terbaru di sini.
-  // Jadi, kita nggak perlu memuat ulang seluruh detail setiap kali angkanya berubah.
-  ({bool hasUpvoted, int upvoteCount})? _upvote;
+  // Perbarui angkanya tanpa memuat ulang seluruh detail.
+  LikeStatus? _upvote;
   int? _commentCount;
 
   bool get _isMutating => _isDeleting || _isTogglingUpvote;
@@ -91,7 +92,10 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
       widget.onChanged?.call();
       await _retry();
     } on FoodHackMutationFailure catch (error) {
-      if (mounted) _showMessage(error.message ?? 'Suka gagal diperbarui.');
+      if (mounted) {
+        showCommunityMessage(
+            context, error.message ?? 'Suka gagal diperbarui.');
+      }
     } catch (_) {
       if (mounted) await _verifyUpvote();
     } finally {
@@ -106,9 +110,9 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
       final detail = await _api.fetchFoodHackDetail(widget.postId);
       if (!mounted) return;
       setState(() {
-        _upvote = (
-          hasUpvoted: detail.post.hasUpvoted,
-          upvoteCount: detail.post.upvoteCount,
+        _upvote = LikeStatus(
+          hasLiked: detail.post.hasUpvoted,
+          count: detail.post.upvoteCount,
         );
       });
       widget.onChanged?.call();
@@ -117,7 +121,9 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
       widget.onChanged?.call();
       await _retry();
     } catch (_) {
-      if (mounted) _showMessage('Suka belum bisa dikonfirmasi.');
+      if (mounted) {
+        showCommunityMessage(context, 'Suka belum bisa dikonfirmasi.');
+      }
     }
   }
 
@@ -130,7 +136,7 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     if (!mounted || id == null) return;
 
     widget.onChanged?.call();
-    _showMessage('Perubahan Food Hack disimpan.');
+    showCommunityMessage(context, 'Perubahan Food Hack disimpan.');
     await _retry();
   }
 
@@ -149,27 +155,25 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
       await _api.deleteFoodHack(widget.postId);
       if (!mounted) return;
       widget.onChanged?.call();
-      _showMessage('Food Hack berhasil dihapus.');
+      showCommunityMessage(context, 'Food Hack berhasil dihapus.');
       Navigator.of(context).pop();
     } on FoodHackNotFound {
       if (!mounted) return;
       widget.onChanged?.call();
       await _retry();
     } on FoodHackMutationFailure catch (error) {
-      if (mounted) _showMessage(error.message ?? 'Food Hack gagal dihapus.');
+      if (mounted) {
+        showCommunityMessage(
+            context, error.message ?? 'Food Hack gagal dihapus.');
+      }
     } catch (_) {
       if (mounted) {
-        _showMessage('Penghapusan belum bisa dikonfirmasi. Coba lagi.');
+        showCommunityMessage(
+            context, 'Penghapusan belum bisa dikonfirmasi. Coba lagi.');
       }
     } finally {
       if (mounted) setState(() => _isDeleting = false);
     }
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -200,30 +204,12 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
                 return _buildDetail(context, detail);
               }
 
-              // Kalau postingan sudah dihapus, sembunyikan tombol Coba lagi.
               final missing = snapshot.error is FoodHackNotFound;
-              return Center(
-                child: SingleChildScrollView(
-                  padding:
-                      const EdgeInsets.all(CommunityStyles.horizontalPadding),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        missing
-                            ? 'Food Hack tidak ditemukan.'
-                            : 'Detail Food Hack gagal dimuat.',
-                        style: CommunityStyles.body,
-                        textAlign: TextAlign.center,
-                      ),
-                      if (!missing)
-                        TextButton(
-                          onPressed: _retry,
-                          child: const Text('Coba lagi'),
-                        ),
-                    ],
-                  ),
-                ),
+              return CommunityDetailError(
+                message: missing
+                    ? 'Food Hack tidak ditemukan.'
+                    : 'Detail Food Hack gagal dimuat.',
+                onRetry: missing ? null : _retry,
               );
             },
           ),
@@ -266,8 +252,8 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
       onSignIn: signIn,
       postContent: _FoodHackContent(
         detail: detail,
-        hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
-        upvoteCount: _upvote?.upvoteCount ?? detail.post.upvoteCount,
+        hasUpvoted: _upvote?.hasLiked ?? detail.post.hasUpvoted,
+        upvoteCount: _upvote?.count ?? detail.post.upvoteCount,
         commentCount: _commentCount ?? detail.commentCount,
         onShowComments: _scrollToComments,
         onUpvote: onUpvote,

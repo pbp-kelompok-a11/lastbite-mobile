@@ -44,6 +44,14 @@ class FoodHackComment {
   final bool hasLiked;
 }
 
+/// Kedalaman balasan dipakai untuk menentukan jarak kartu dari tepi layar.
+class CommentEntry {
+  const CommentEntry(this.comment, {required this.depth});
+
+  final FoodHackComment comment;
+  final int depth;
+}
+
 class FoodHackCommentList {
   const FoodHackCommentList({required this.comments, required this.canComment});
 
@@ -61,7 +69,7 @@ class FoodHackCommentList {
   final bool canComment;
 
   /// Susun balasan tepat di bawah komentar yang dibalas.
-  Iterable<({FoodHackComment comment, int depth})> get threadedComments sync* {
+  List<CommentEntry> get threadedComments {
     final ids = comments.map((comment) => comment.id).toSet();
     // Kalau induknya sudah dihapus, balasannya tetap muncul di tingkat paling atas.
     final roots = <FoodHackComment>[];
@@ -71,35 +79,39 @@ class FoodHackCommentList {
       if (parentId == null || !ids.contains(parentId)) {
         roots.add(comment);
       } else {
-        (replies[parentId] ??= []).add(comment);
+        final children = replies.putIfAbsent(parentId, () => []);
+        children.add(comment);
       }
     }
 
-    // Kita ambil item paling akhir dengan removeLast.
+    // Ambil komentar paling akhir dengan removeLast.
     // Balik urutannya dulu supaya komentar pertama dari Django tetap muncul duluan.
-    final pending = [
-      for (final root in roots.reversed) (comment: root, depth: 0),
-    ];
+    final ordered = <CommentEntry>[];
+    final pending = <CommentEntry>[];
+    for (final root in roots.reversed) {
+      pending.add(CommentEntry(root, depth: 0));
+    }
     final displayed = <int>{};
     while (pending.isNotEmpty) {
       final entry = pending.removeLast();
       displayed.add(entry.comment.id);
+      ordered.add(entry);
+
       // Tampilkan semua balasannya sebelum lanjut ke komentar berikutnya.
-      yield entry;
       final children = replies[entry.comment.id];
-      if (children != null) {
-        pending.addAll(
-          children.reversed.map(
-            (child) => (comment: child, depth: entry.depth + 1),
-          ),
-        );
+      if (children == null) continue;
+      for (final child in children.reversed) {
+        pending.add(CommentEntry(child, depth: entry.depth + 1));
       }
     }
 
     // Kalau dua komentar saling menunjuk sebagai induk, keduanya bisa terlewat.
     // Tampilkan yang belum muncul di tingkat paling atas.
     for (final comment in comments) {
-      if (!displayed.contains(comment.id)) yield (comment: comment, depth: 0);
+      if (!displayed.contains(comment.id)) {
+        ordered.add(CommentEntry(comment, depth: 0));
+      }
     }
+    return ordered;
   }
 }

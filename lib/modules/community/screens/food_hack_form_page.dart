@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/app_header.dart';
+import '../models/community_form_data.dart';
 import '../models/community_models.dart';
 import '../services/community_api.dart';
 import '../widgets/community_bottom_action.dart';
@@ -21,8 +22,8 @@ class FoodHackFormPage extends StatefulWidget {
 
 class _FoodHackFormPageState extends State<FoodHackFormPage> {
   // Tombol kirim ada di luar Form.
-  // Lewat key ini kita bisa menjalankan semua validator.
-  final _form = GlobalKey<FormState>();
+  // Gunakan key ini untuk menjalankan semua validator dari tombol kirim.
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _title;
   late final TextEditingController _content;
   bool _isSubmitting = false;
@@ -30,7 +31,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
   String? _contentError;
   String? _submitError;
 
-  // Kalau halaman sebelumnya mengirim post, berarti kita sedang mengedit.
+  // Aktifkan mode edit kalau halaman sebelumnya mengirim post.
   bool get _isEditing => widget.post != null;
 
   String get _submitLabel {
@@ -61,9 +62,16 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
     return null;
   }
 
+  String? _validateContent(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Isi Food Hack wajib diisi.';
+    }
+    return null;
+  }
+
   Future<void> _submit() async {
     // Cek juga di sini karena tombol bisa ditekan dua kali sebelum layar diperbarui.
-    if (_isSubmitting || _form.currentState?.validate() != true) return;
+    if (_isSubmitting || _formKey.currentState?.validate() != true) return;
 
     final api = CommunityApi(context.read<CookieRequest>());
     FocusScope.of(context).unfocus();
@@ -74,14 +82,19 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
     });
 
     try {
-      // Kalau bikin postingan baru, kita belum punya ID.
+      // Buat postingan tanpa ID karena Django yang menentukan ID baru.
       // Kalau edit, pakai ID yang lama.
       final post = widget.post;
-      final title = _title.text.trim();
-      final content = _content.text.trim();
-      final id = post == null
-          ? await api.createFoodHack(title: title, content: content)
-          : await api.updateFoodHack(post.id, title: title, content: content);
+      final data = FoodHackFormData(
+        title: _title.text.trim(),
+        content: _content.text.trim(),
+      );
+      final int id;
+      if (post == null) {
+        id = await api.createFoodHack(data);
+      } else {
+        id = await api.updateFoodHack(post.id, data);
+      }
       // Setelah menunggu Django, cek dulu apakah form masih terbuka sebelum kembali.
       if (mounted) Navigator.of(context).pop(id);
     } on FoodHackNotFound {
@@ -117,6 +130,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final submitError = _submitError;
     return PopScope(
       canPop: !_isSubmitting,
       child: Scaffold(
@@ -140,7 +154,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
                   vertical: 20,
                 ),
                 child: Form(
-                  key: _form,
+                  key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -184,16 +198,14 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
                             setState(() => _contentError = null);
                           }
                         },
-                        validator: (value) => (value?.trim().isEmpty ?? true)
-                            ? 'Isi Food Hack wajib diisi.'
-                            : null,
+                        validator: _validateContent,
                       ),
-                      if (_submitError case final error?) ...[
+                      if (submitError != null) ...[
                         const SizedBox(height: 14),
                         Semantics(
                           liveRegion: true,
                           child: Text(
-                            error,
+                            submitError,
                             style: CommunityStyles.body.copyWith(
                               color: Theme.of(context).colorScheme.error,
                             ),
@@ -250,7 +262,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
               enabledBorder: CommunityStyles.inputBorder,
               errorMaxLines: 3,
             ),
-            // Pesan dari Django hilang saat kita mengubah kolom yang bermasalah.
+            // Hapus pesan dari Django saat isi kolom yang bermasalah berubah.
             forceErrorText: serverError,
             validator: validator,
             onChanged: onChanged,

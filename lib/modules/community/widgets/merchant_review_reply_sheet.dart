@@ -20,6 +20,7 @@ class MerchantReviewReplySheet extends StatefulWidget {
 }
 
 class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
+  final _formKey = GlobalKey<FormState>();
   // Kalau sudah pernah membalas, isi kolom dengan balasan lama supaya bisa diedit.
   late final _content =
       TextEditingController(text: widget.detail.merchantReply);
@@ -32,18 +33,17 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
     super.dispose();
   }
 
+  String? _validateReply(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Balasan wajib diisi.';
+    // runes menghitung karakter Unicode seperti Python saat Django mengecek panjang balasan.
+    if (text.runes.length > 2000) return 'Balasan maksimal 2.000 karakter.';
+    return null;
+  }
+
   Future<void> _save() async {
-    if (_isSaving) return;
+    if (_isSaving || _formKey.currentState?.validate() != true) return;
     final text = _content.text.trim();
-    // Cek isi dan panjang balasan dulu sebelum menghubungi Django.
-    if (text.isEmpty || text.runes.length > 2000) {
-      setState(() {
-        _error = text.isEmpty
-            ? 'Balasan wajib diisi.'
-            : 'Balasan maksimal 2.000 karakter.';
-      });
-      return;
-    }
     FocusScope.of(context).unfocus();
     setState(() {
       _isSaving = true;
@@ -51,7 +51,7 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
     });
     try {
       // ID ulasan sudah diketahui halaman detail.
-      // Dari panel ini kita cukup mengirim teks balasan lewat onSubmit.
+      // Kirim teks balasan lewat onSubmit.
       final updated = await widget.onSubmit(text);
       if (mounted) Navigator.of(context).pop(updated);
     } on VerifiedReviewNotFound {
@@ -98,25 +98,31 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
                       .copyWith(color: CommunityStyles.muted),
                 ),
                 const SizedBox(height: 16),
-                TextField(
-                  controller: _content,
-                  readOnly: _isSaving,
-                  minLines: 4,
-                  maxLines: 6,
-                  style: CommunityStyles.body,
-                  decoration: InputDecoration(
-                    labelText: 'Balasan ${post.merchantName}',
-                    alignLabelWithHint: true,
-                    border: CommunityStyles.inputBorder,
-                    enabledBorder: CommunityStyles.inputBorder,
-                    filled: true,
-                    fillColor: Colors.white,
-                    errorText: _error,
-                    errorMaxLines: 3,
+                Form(
+                  key: _formKey,
+                  child: TextFormField(
+                    controller: _content,
+                    validator: _validateReply,
+                    readOnly: _isSaving,
+                    minLines: 4,
+                    maxLines: 6,
+                    style: CommunityStyles.body,
+                    decoration: InputDecoration(
+                      labelText: 'Balasan ${post.merchantName}',
+                      alignLabelWithHint: true,
+                      border: CommunityStyles.inputBorder,
+                      enabledBorder: CommunityStyles.inputBorder,
+                      filled: true,
+                      fillColor: Colors.white,
+                      errorText: _error,
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: (_) {
+                      // Hapus pesan lama saat pengguna mulai memperbaiki balasannya.
+                      _formKey.currentState?.clearError();
+                      if (_error != null) setState(() => _error = null);
+                    },
                   ),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
                 ),
                 const SizedBox(height: 12),
                 FilledButton(

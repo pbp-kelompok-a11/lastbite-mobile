@@ -1,6 +1,6 @@
 import 'community_models.dart';
 
-// Kita kirim value ke Django dan tampilkan label di tab.
+// Kirim value ke Django dan tampilkan label di tab.
 enum CommunityFeedType {
   all('all', 'Semua'),
   foodHack('food_hack', 'Food Hack'),
@@ -54,8 +54,8 @@ class CommunityFeedFilters {
   /// Kalau nilainya 0, semua rating ikut tampil.
   final int rating;
 
-  // Kalau cuma ganti urutan, pilihan lain tetap kita pakai.
-  // Kalau pindah tab, kita bikin filter baru di CommunityFeedControls.
+  // Pertahankan filter lain saat mengganti urutan.
+  // Buat filter baru di CommunityFeedControls saat pindah tab.
   CommunityFeedFilters copyWith({
     CommunityFeedSort? sort,
     bool? personalOnly,

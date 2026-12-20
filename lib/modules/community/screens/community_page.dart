@@ -35,9 +35,9 @@ class _CommunityPageState extends State<CommunityPage> {
   CommunityFeedFilters _filters = const CommunityFeedFilters();
   Timer? _searchDebounce;
   // Kunci tombol suka per ID.
-  // Postingan lain masih bisa kita sukai sambil menunggu.
+  // Biarkan tombol suka di postingan lain tetap aktif.
   final _pendingLikes = <int>{};
-  // Kalau request gagal, tombol Coba lagi perlu tahu tadi kita minta halaman berapa.
+  // Simpan nomor halaman terakhir supaya tombol Coba lagi memuat halaman yang sama.
   int _requestedPage = 1;
 
   @override
@@ -67,8 +67,8 @@ class _CommunityPageState extends State<CommunityPage> {
 
   void _scheduleSearch(String _) {
     _searchDebounce?.cancel();
-    // Setiap kali kita mengetik, timer 300 ms dimulai ulang.
-    // Jadi, kita nggak kirim request untuk setiap huruf.
+    // Ulangi hitungan 300 ms setiap kali teks pencarian berubah.
+    // Kirim request setelah pengguna berhenti mengetik sebentar.
     setState(() {
       _searchDebounce = Timer(
         const Duration(milliseconds: 300),
@@ -78,7 +78,7 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   // Kalau pencarian atau filter berubah, mulai lagi dari halaman 1.
-  // Kalau kita tekan tombol halaman, pakai nomor yang dituju.
+  // Pakai nomor halaman yang dipilih saat tombol halaman ditekan.
   Future<void> _loadPage(
     int page, {
     CommunityFeedFilters? filters,
@@ -119,26 +119,27 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
+  // Kalau masih Guest, buka login dan hentikan aksi yang baru ditekan.
+  bool _ensureLoggedIn() {
+    if (context.read<CookieRequest>().loggedIn) return true;
+    AuthService.openLogin(context);
+    return false;
+  }
+
   void _changeFilters(CommunityFeedFilters filters) {
-    // Django butuh akun kita untuk memfilter Milikku dan Disukai.
-    if (filters.personalOnly && !context.read<CookieRequest>().loggedIn) {
-      AuthService.openLogin(context);
-    } else {
-      unawaited(_loadPage(1, filters: filters));
-    }
+    // Cek sesi login sebelum memakai filter Milikku atau Disukai.
+    if (filters.personalOnly && !_ensureLoggedIn()) return;
+    unawaited(_loadPage(1, filters: filters));
   }
 
   Future<void> _refreshCurrentPage() async {
     // Kalau timer pencarian masih jalan, biarkan timer yang memuat halaman 1.
-    // Kalau kita refresh sekarang juga, request-nya jadi dua kali.
+    // Lewati refresh selama pencarian masih dijadwalkan supaya request nggak terkirim dua kali.
     if (_searchDebounce?.isActive != true) await _loadPage(_requestedPage);
   }
 
   Future<void> _toggleLike(int postId) async {
-    if (!context.read<CookieRequest>().loggedIn) {
-      AuthService.openLogin(context);
-      return;
-    }
+    if (!_ensureLoggedIn()) return;
     // Cegah dua ketukan cepat sebelum tombol sempat dinonaktifkan.
     if (_pendingLikes.contains(postId)) return;
     setState(() => _pendingLikes.add(postId));
@@ -180,32 +181,28 @@ class _CommunityPageState extends State<CommunityPage> {
     );
     if (!mounted || reviewId == null) return;
 
-    unawaited(_refreshCurrentPage());
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ulasan berhasil diterbitkan.')),
-    );
-    // Kita bisa langsung buka detail tanpa menunggu feed selesai dimuat ulang.
+    _onPublished('Ulasan berhasil diterbitkan.');
     _openReviewDetail(reviewId);
   }
 
   Future<void> _openFoodHackForm() async {
-    final request = context.read<CookieRequest>();
-    if (!request.loggedIn) {
-      AuthService.openLogin(context);
-      return;
-    }
-    if (!_showFoodHackActions(request)) return;
+    if (!_ensureLoggedIn()) return;
+    if (!_showFoodHackActions(context.read<CookieRequest>())) return;
     final postId = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => const FoodHackFormPage()),
     );
     if (!mounted || postId == null) return;
 
-    // Sesudah posting, refresh halaman yang tadi kita buka tanpa mengganti filter.
-    unawaited(_refreshCurrentPage());
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Food Hack berhasil diterbitkan.')),
-    );
+    _onPublished('Food Hack berhasil diterbitkan.');
     _openFoodHackDetail(postId);
+  }
+
+  void _onPublished(String message) {
+    // Muat ulang halaman saat ini tanpa mengganti filter.
+    // Buka detail tanpa menunggu feed selesai dimuat ulang.
+    unawaited(_refreshCurrentPage());
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   bool _showFoodHackActions(CookieRequest request) {
@@ -254,7 +251,7 @@ class _CommunityPageState extends State<CommunityPage> {
     final role = request.jsonData['role'];
     final isMerchant = !isGuest && role == 'merchant';
     final isCustomer = !isGuest && role == 'customer';
-    // Selama kita masih mengetik, jangan tampilkan hasil dari kata kunci sebelumnya.
+    // Sembunyikan hasil pencarian sebelumnya selama pengguna masih mengetik.
     final loading = _searchDebounce?.isActive == true ||
         snapshot.connectionState == ConnectionState.waiting;
     final feed = loading ? null : snapshot.data;
@@ -358,11 +355,14 @@ class _CommunityPageState extends State<CommunityPage> {
         _filters.rating != 0) {
       return 'Tidak ada postingan yang cocok.';
     }
-    return switch (_filters.type) {
-      CommunityFeedType.all => 'Belum ada postingan Community.',
-      CommunityFeedType.foodHack => 'Belum ada Food Hack.',
-      CommunityFeedType.review => 'Belum ada ulasan terverifikasi.',
-    };
+    switch (_filters.type) {
+      case CommunityFeedType.foodHack:
+        return 'Belum ada Food Hack.';
+      case CommunityFeedType.review:
+        return 'Belum ada ulasan terverifikasi.';
+      case CommunityFeedType.all:
+        return 'Belum ada postingan Community.';
+    }
   }
 
   List<Widget> _buildPosts(CommunityFeedPage feed, {required bool canLike}) {
@@ -370,7 +370,7 @@ class _CommunityPageState extends State<CommunityPage> {
       SliverList.builder(
         itemCount: feed.posts.length,
         itemBuilder: (context, index) {
-          // Dari jenis postingan, kita tentukan kartu dan halaman detail yang dibuka.
+          // Pilih kartu dan halaman detail sesuai jenis postingan.
           return switch (feed.posts[index]) {
             FoodHack post => CommunityPostCard.foodHack(
                 post,
