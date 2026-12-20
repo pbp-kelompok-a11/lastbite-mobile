@@ -17,12 +17,14 @@ String formatCommunityDate(DateTime date, {bool includeYear = true}) {
     'Nov',
     'Des',
   ];
+  // Ubah waktu dari server ke waktu perangkat dulu karena tanggalnya bisa berbeda.
   final local = date.toLocal();
   final year = includeYear ? ' ${local.year}' : '';
   return '${local.day} ${months[local.month - 1]}$year';
 }
 
-/// Warna dan tipografi yang dipakai bersama oleh layar Community.
+/// Gaya yang dipakai bersama di Community.
+/// Warna utama mengikuti tema aplikasi.
 abstract final class CommunityStyles {
   static const maxWidth = 560.0;
   static const horizontalPadding = 20.0;
@@ -36,7 +38,6 @@ abstract final class CommunityStyles {
   static const foodHack = Color(0xFFFCF0E0);
   static const review = Color(0xFFFFF1CC);
   static const rating = Color(0xFF795418);
-  static const selectedNavigation = AppTheme.accent;
 
   static const heading = TextStyle(
     fontFamily: 'DM Serif Display',
@@ -47,6 +48,12 @@ abstract final class CommunityStyles {
     color: ink,
     fontSize: 13,
     height: 1.4,
+  );
+
+  // Filter, form, dan kolom komentar memakai garis tepi yang sama.
+  static const inputBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12)),
+    borderSide: BorderSide(color: line),
   );
 
   static const cardRadius = BorderRadius.all(Radius.circular(17));

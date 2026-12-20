@@ -20,6 +20,7 @@ class MerchantReviewReplySheet extends StatefulWidget {
 }
 
 class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
+  // Kalau sudah pernah membalas, isi kolom dengan balasan lama supaya bisa diedit.
   late final _content =
       TextEditingController(text: widget.detail.merchantReply);
   bool _isSaving = false;
@@ -34,6 +35,7 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
   Future<void> _save() async {
     if (_isSaving) return;
     final text = _content.text.trim();
+    // Cek isi dan panjang balasan dulu sebelum menghubungi Django.
     if (text.isEmpty || text.runes.length > 2000) {
       setState(() {
         _error = text.isEmpty
@@ -48,6 +50,8 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
       _error = null;
     });
     try {
+      // ID ulasan sudah diketahui halaman detail.
+      // Dari panel ini kita cukup mengirim teks balasan lewat onSubmit.
       final updated = await widget.onSubmit(text);
       if (mounted) Navigator.of(context).pop(updated);
     } on VerifiedReviewNotFound {
@@ -68,14 +72,12 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
   Widget build(BuildContext context) {
     final post = widget.detail.post;
     final isEditing = widget.detail.merchantReply != null;
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: CommunityStyles.line),
-    );
+    final submitLabel = isEditing ? 'Simpan balasan' : 'Kirim balasan';
     return PopScope(
       canPop: !_isSaving,
       child: Padding(
         padding:
+            // Beri ruang untuk keyboard supaya tombol simpan tetap bisa dijangkau.
             EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SafeArea(
           top: false,
@@ -105,8 +107,8 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
                   decoration: InputDecoration(
                     labelText: 'Balasan ${post.merchantName}',
                     alignLabelWithHint: true,
-                    border: border,
-                    enabledBorder: border,
+                    border: CommunityStyles.inputBorder,
+                    enabledBorder: CommunityStyles.inputBorder,
                     filled: true,
                     fillColor: Colors.white,
                     errorText: _error,
@@ -129,11 +131,7 @@ class _MerchantReviewReplySheetState extends State<MerchantReviewReplySheet> {
                     textStyle: CommunityStyles.body
                         .copyWith(fontWeight: FontWeight.w700),
                   ),
-                  child: Text(
-                    _isSaving
-                        ? 'Menyimpan…'
-                        : (isEditing ? 'Simpan balasan' : 'Kirim balasan'),
-                  ),
+                  child: Text(_isSaving ? 'Menyimpan…' : submitLabel),
                 ),
                 const SizedBox(height: 8),
                 FilledButton.tonal(

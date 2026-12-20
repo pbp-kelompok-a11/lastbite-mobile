@@ -32,6 +32,8 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
   }
 
   Future<void> _openReply(VerifiedReviewDetail detail) async {
+    // Django mengirim detail ulasan yang sudah berisi balasan merchant.
+    // Langsung pakai hasilnya supaya kita nggak perlu GET lagi.
     final updated = await showModalBottomSheet<VerifiedReviewDetail>(
       context: context,
       isScrollControlled: true,
@@ -75,6 +77,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
               return Column(
                 children: [
                   Expanded(child: _ReviewContent(detail: detail)),
+                  // Django menentukan siapa yang boleh membalas ulasan ini.
                   if (detail.canReply)
                     CommunityBottomAction(
                       label: detail.merchantReply == null
@@ -86,6 +89,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
               );
             }
 
+            // Kalau ulasannya sudah hilang, tombol Coba lagi nggak ditampilkan.
             final missing = snapshot.error is VerifiedReviewNotFound;
             return Center(
               child: SingleChildScrollView(
@@ -141,6 +145,7 @@ class _ReviewContent extends StatelessWidget {
             CommunityPostCard.review(
               post,
               isDetail: true,
+              // Gabungkan nama makanan dan tanggal ambil kalau datanya tersedia.
               orderSummary: [
                 if (detail.foodName case final food?) food,
                 if (detail.pickupDate case final date?)

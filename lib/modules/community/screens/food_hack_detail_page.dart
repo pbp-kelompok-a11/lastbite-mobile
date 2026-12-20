@@ -36,6 +36,8 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   bool _isDeleting = false;
   bool _isTogglingUpvote = false;
   late bool _scrollToCommentsAfterLoad = widget.showCommentsOnOpen;
+  // Simpan jumlah suka dan komentar terbaru di sini.
+  // Jadi, kita nggak perlu memuat ulang seluruh detail setiap kali angkanya berubah.
   ({bool hasUpvoted, int upvoteCount})? _upvote;
   int? _commentCount;
 
@@ -52,13 +54,14 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     final result = _api.fetchFoodHackDetail(widget.postId);
     setState(() {
       _detail = result;
+      // Saat detail dimuat ulang, angka dari respons baru jadi acuan lagi.
       _upvote = null;
       _commentCount = null;
     });
     try {
       await result;
     } catch (_) {
-      // FutureBuilder menampilkan error setelah terhubung ke Future ini.
+      // Error dari Future ini sudah ditampilkan oleh FutureBuilder.
     }
   }
 
@@ -73,13 +76,14 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
   }
 
   Future<void> _toggleUpvote() async {
+    // Tunggu aksi sebelumnya selesai supaya suka dan hapus nggak diproses bersamaan.
     if (_isMutating) return;
     setState(() => _isTogglingUpvote = true);
     try {
       final result = await _api.toggleFoodHackUpvote(widget.postId);
       if (!mounted) return;
 
-      // Gunakan keadaan yang dikonfirmasi Django, termasuk suara pengguna lain.
+      // Pakai jumlah suka dari Django karena orang lain juga bisa menekan suka.
       setState(() => _upvote = result);
       widget.onChanged?.call();
     } on FoodHackNotFound {
@@ -89,29 +93,37 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     } on FoodHackMutationFailure catch (error) {
       if (mounted) _showMessage(error.message ?? 'Suka gagal diperbarui.');
     } catch (_) {
-      if (!mounted) return;
-      try {
-        final post = (await _api.fetchFoodHackDetail(widget.postId)).post;
-        if (!mounted) return;
-        setState(() => _upvote = (
-              hasUpvoted: post.hasUpvoted,
-              upvoteCount: post.upvoteCount,
-            ));
-        widget.onChanged?.call();
-      } on FoodHackNotFound {
-        if (!mounted) return;
-        widget.onChanged?.call();
-        await _retry();
-      } catch (_) {
-        if (mounted) _showMessage('Suka belum bisa dikonfirmasi.');
-      }
+      if (mounted) await _verifyUpvote();
     } finally {
       if (mounted) setState(() => _isTogglingUpvote = false);
     }
   }
 
+  // Kalau responsnya putus, cek lewat GET.
+  // Mengulang POST malah bisa membatalkan suka yang tadi berhasil disimpan.
+  Future<void> _verifyUpvote() async {
+    try {
+      final detail = await _api.fetchFoodHackDetail(widget.postId);
+      if (!mounted) return;
+      setState(() {
+        _upvote = (
+          hasUpvoted: detail.post.hasUpvoted,
+          upvoteCount: detail.post.upvoteCount,
+        );
+      });
+      widget.onChanged?.call();
+    } on FoodHackNotFound {
+      if (!mounted) return;
+      widget.onChanged?.call();
+      await _retry();
+    } catch (_) {
+      if (mounted) _showMessage('Suka belum bisa dikonfirmasi.');
+    }
+  }
+
   Future<void> _edit(FoodHack post) async {
     if (_isMutating) return;
+    // Kirim postingan ke form supaya judul dan isi lama langsung muncul.
     final id = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => FoodHackFormPage(post: post)),
     );
@@ -126,27 +138,12 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
     if (_isMutating) return;
     setState(() => _isDeleting = true);
     try {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Hapus Food Hack?'),
-          content: const Text('Postingan ini akan dihapus secara permanen.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
-              ),
-              child: const Text('Hapus'),
-            ),
-          ],
-        ),
+      final confirmed = await showCommunityDeleteDialog(
+        context,
+        title: 'Hapus Food Hack?',
+        message: 'Postingan ini akan dihapus secara permanen.',
       );
+      // Kalau dialog ditutup tanpa memilih Hapus, jangan kirim request.
       if (!mounted || confirmed != true) return;
 
       await _api.deleteFoodHack(widget.postId);
@@ -200,42 +197,10 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
               }
               final detail = snapshot.data;
               if (detail != null) {
-                if (_scrollToCommentsAfterLoad) {
-                  _scrollToCommentsAfterLoad = false;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _scrollToComments();
-                  });
-                }
-                final isGuest = !context.watch<CookieRequest>().loggedIn;
-                return FoodHackCommentsSection(
-                  postId: widget.postId,
-                  postAuthor: detail.post.author,
-                  commentsAnchor: _commentsAnchor,
-                  onCountChanged: (count) {
-                    if (mounted && _commentCount != count) {
-                      setState(() => _commentCount = count);
-                    }
-                  },
-                  onChanged: widget.onChanged,
-                  onSignIn: () => AuthService.openLogin(context),
-                  postContent: _FoodHackContent(
-                    detail: detail,
-                    hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
-                    upvoteCount:
-                        _upvote?.upvoteCount ?? detail.post.upvoteCount,
-                    commentCount: _commentCount ?? detail.commentCount,
-                    onShowComments: _scrollToComments,
-                    onUpvote: isGuest
-                        ? () => AuthService.openLogin(context)
-                        : detail.canUpvote && !_isMutating
-                            ? _toggleUpvote
-                            : null,
-                    onEdit: _isMutating ? null : () => _edit(detail.post),
-                    onDelete: _isMutating ? null : _delete,
-                  ),
-                );
+                return _buildDetail(context, detail);
               }
 
+              // Kalau postingan sudah dihapus, sembunyikan tombol Coba lagi.
               final missing = snapshot.error is FoodHackNotFound;
               return Center(
                 child: SingleChildScrollView(
@@ -263,6 +228,51 @@ class _FoodHackDetailPageState extends State<FoodHackDetailPage> {
             },
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildDetail(BuildContext context, FoodHackDetail detail) {
+    // Tunggu sampai Flutter tahu posisi judul Komentar sebelum menggeser layar.
+    // Cukup geser sekali supaya layar nggak lompat lagi saat jumlah suka berubah.
+    if (_scrollToCommentsAfterLoad) {
+      _scrollToCommentsAfterLoad = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToComments();
+      });
+    }
+
+    void signIn() => AuthService.openLogin(context);
+    // Guest bisa lanjut ke login.
+    // Akun yang sudah masuk tetap mengikuti izin dari Django.
+    VoidCallback? onUpvote;
+    if (!context.watch<CookieRequest>().loggedIn) {
+      onUpvote = signIn;
+    } else if (detail.canUpvote && !_isMutating) {
+      onUpvote = _toggleUpvote;
+    }
+
+    return FoodHackCommentsSection(
+      postId: widget.postId,
+      postAuthor: detail.post.author,
+      commentsAnchor: _commentsAnchor,
+      // Jumlah komentar di atas postingan mengikuti daftar yang baru dimuat.
+      onCountChanged: (count) {
+        if (mounted && _commentCount != count) {
+          setState(() => _commentCount = count);
+        }
+      },
+      onChanged: widget.onChanged,
+      onSignIn: signIn,
+      postContent: _FoodHackContent(
+        detail: detail,
+        hasUpvoted: _upvote?.hasUpvoted ?? detail.post.hasUpvoted,
+        upvoteCount: _upvote?.upvoteCount ?? detail.post.upvoteCount,
+        commentCount: _commentCount ?? detail.commentCount,
+        onShowComments: _scrollToComments,
+        onUpvote: onUpvote,
+        onEdit: _isMutating ? null : () => _edit(detail.post),
+        onDelete: _isMutating ? null : _delete,
       ),
     );
   }

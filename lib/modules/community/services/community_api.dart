@@ -21,6 +21,7 @@ class ReviewReplyFailure implements Exception {
   final String message;
 }
 
+// Pesan bisa muncul di kolom tertentu atau berlaku untuk seluruh form ulasan.
 class ReviewCreationFailure implements Exception {
   const ReviewCreationFailure(
       {this.order, this.rating, this.content, this.message});
@@ -43,9 +44,14 @@ class FoodHackMutationFailure implements Exception {
   final String? message;
 }
 
-/// Mengambil data Community melalui [CookieRequest] yang dipakai bersama aplikasi.
+/// Semua request Community memakai sesi login yang sama lewat [CookieRequest].
 class CommunityApi {
   const CommunityApi(this._request);
+
+  // Kita tunggu GET sampai 10 detik dan POST sampai 15 detik.
+  // Kalau waktunya habis, proses di server mungkin masih berjalan.
+  static const _readTimeout = Duration(seconds: 10);
+  static const _writeTimeout = Duration(seconds: 15);
 
   final CookieRequest _request;
 
@@ -77,6 +83,7 @@ class CommunityApi {
         await _postFoodHack('/api/community/food-hacks/$id/upvote/', {});
     final count = response['upvote_count'];
     final hasUpvoted = response['has_upvoted'];
+    // Pastikan hasil suka ini memang untuk postingan yang kita tekan.
     if (response['post_id'] == id &&
         count is int &&
         count >= 0 &&
@@ -89,10 +96,11 @@ class CommunityApi {
   Future<FoodHackCommentList> fetchFoodHackComments(int id) async {
     final response = await _request
         .get(ApiConfig.url('/api/community/food-hacks/$id/comments/'))
-        .timeout(const Duration(seconds: 10));
+        .timeout(_readTimeout);
     return FoodHackCommentList.fromJson(_foodHackResponse(response));
   }
 
+  // Kirim parent_id hanya kalau kita sedang membalas komentar.
   Future<int> createFoodHackComment(int id, String content, {int? parentId}) {
     return _mutateComment(
       '/api/community/food-hacks/$id/comments/',
@@ -126,6 +134,7 @@ class CommunityApi {
     );
     final count = response['like_count'];
     final hasLiked = response['has_liked'];
+    // Cek ID dan jumlah suka dulu supaya angka di komentar lain nggak ikut berubah.
     if (response['comment_id'] == commentId &&
         count is int &&
         count >= 0 &&
@@ -135,6 +144,8 @@ class CommunityApi {
     throw _mutationFailure(response);
   }
 
+  // Setelah buat, edit, atau hapus komentar, kita butuh jumlah komentar terbaru.
+  // Khusus edit dan hapus, ID di respons harus cocok dengan ID yang kita kirim.
   Future<int> _mutateComment(
     String path,
     Map<String, Object> fields, {
@@ -158,12 +169,14 @@ class CommunityApi {
     Map<String, Object> fields,
   ) async {
     final response = await _postFoodHack(path, fields);
+    // Komentarnya bisa sudah dihapus meskipun Food Hack-nya masih ada.
     if (response['code'] == 'food_hack_comment_not_found') {
       throw const FoodHackCommentNotFound();
     }
     return response;
   }
 
+  // Buat, edit, dan hapus Food Hack sama-sama mengembalikan ID saat berhasil.
   Future<int> _mutateFoodHack(String path, Map<String, String> fields) async {
     final response = await _postFoodHack(path, fields);
     final id = response['id'];
@@ -171,12 +184,13 @@ class CommunityApi {
     throw _mutationFailure(response);
   }
 
-  // CookieRequest menyediakan postJson dan selalu mendekode isi respons.
+  // Kita ubah data jadi JSON sebelum dikirim.
+  // CookieRequest sudah membaca JSON, jadi nggak perlu jsonDecode lagi.
   Future<Map<String, dynamic>> _postFoodHack(
       String path, Map<String, Object> fields) async {
     final response = await _request
         .postJson(ApiConfig.url(path), jsonEncode(fields))
-        .timeout(const Duration(seconds: 15));
+        .timeout(_writeTimeout);
     return _foodHackResponse(response);
   }
 
@@ -189,6 +203,8 @@ class CommunityApi {
     );
   }
 
+  // Kadang Django mengirim satu pesan, kadang daftar pesan.
+  // Kalau ada beberapa pesan untuk satu kolom, ambil yang pertama.
   String? _firstError(Object? errors) {
     if (errors is String && errors.isNotEmpty) return errors;
     if (errors is List && errors.isNotEmpty && errors.first is String) {
@@ -200,23 +216,27 @@ class CommunityApi {
   Future<FoodHackDetail> fetchFoodHackDetail(int id) async {
     final response = await _request
         .get(ApiConfig.url('/api/community/food-hacks/$id/'))
-        .timeout(const Duration(seconds: 10));
+        .timeout(_readTimeout);
     return FoodHackDetail.fromJson(_foodHackResponse(response));
   }
 
   Future<VerifiedReviewDetail> fetchVerifiedReviewDetail(int id) async {
     final response = await _request
         .get(ApiConfig.url('/api/community/reviews/$id/'))
-        .timeout(const Duration(seconds: 10));
+        .timeout(_readTimeout);
     return VerifiedReviewDetail.fromJson(_reviewResponse(response));
   }
 
   Future<VerifiedReviewDetail> saveMerchantReviewReply(
       int id, String content) async {
-    final response = _reviewResponse(await _request
-        .postJson(ApiConfig.url('/api/community/reviews/$id/reply/'),
-            jsonEncode({'content': content}))
-        .timeout(const Duration(seconds: 15)));
+    final body = await _request
+        .postJson(
+          ApiConfig.url('/api/community/reviews/$id/reply/'),
+          jsonEncode({'content': content}),
+        )
+        .timeout(_writeTimeout);
+    // Django mengirim detail ulasan yang sudah berisi balasan merchant.
+    final response = _reviewResponse(body);
     if (response['id'] == id &&
         response['merchant_reply'] is Map<String, dynamic>) {
       return VerifiedReviewDetail.fromJson(response);
@@ -241,21 +261,25 @@ class CommunityApi {
   Future<List<ReviewableOrder>> fetchReviewableOrders() async {
     final response = await _request
         .get(ApiConfig.url('/api/community/reviewable-orders/'))
-        .timeout(const Duration(seconds: 10));
-    if (response is Map<String, dynamic>) {
-      final results = response['results'];
-      if (results is List) {
-        return results
-            .cast<Map<String, dynamic>>()
-            .map(ReviewableOrder.fromJson)
-            .toList();
-      }
+        .timeout(_readTimeout);
+    if (response is! Map<String, dynamic>) {
+      throw const FormatException(
+          'Respons pesanan yang bisa diulas tidak valid.');
+    }
+    // Daftar kosong berarti belum ada pesanan yang bisa diulas.
+    // Kalau results malah nggak ada, cek pesan error dari Django.
+    final results = response['results'];
+    if (results is! List) {
       throw ReviewCreationFailure(message: _firstError(response['detail']));
     }
-    throw const FormatException(
-        'Respons pesanan yang bisa diulas tidak valid.');
+    return results
+        .cast<Map<String, dynamic>>()
+        .map(ReviewableOrder.fromJson)
+        .toList();
   }
 
+  // Kirim ID pesanan yang dipilih.
+  // Django mengecek apakah pesanan itu masih bisa diulas.
   Future<int> createVerifiedReview({
     required String orderId,
     required int rating,
@@ -264,10 +288,13 @@ class CommunityApi {
     final response = await _request
         .postJson(
           ApiConfig.url('/api/community/reviews/'),
-          jsonEncode(
-              {'related_order': orderId, 'rating': rating, 'content': content}),
+          jsonEncode({
+            'related_order': orderId,
+            'rating': rating,
+            'content': content,
+          }),
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(_writeTimeout);
     if (response is! Map<String, dynamic>) {
       throw const FormatException('Respons penerbitan ulasan tidak valid.');
     }
@@ -280,6 +307,7 @@ class CommunityApi {
       message:
           _firstError(response['detail']) ?? _firstError(response['__all__']),
     );
+    // Tanpa ID atau pesan validasi, kita belum tahu apakah ulasan sudah tersimpan.
     if (failure.order == null &&
         failure.rating == null &&
         failure.content == null &&
@@ -293,7 +321,8 @@ class CommunityApi {
     if (response is! Map<String, dynamic>) {
       throw const FormatException('Respons detail Food Hack tidak valid.');
     }
-    // CookieRequest mengembalikan isi JSON, termasuk saat statusnya 404.
+    // CookieRequest tetap mengembalikan isi JSON saat statusnya 404.
+    // Cek code di sini.
     if (response['code'] == 'food_hack_not_found') {
       throw const FoodHackNotFound();
     }
@@ -306,6 +335,8 @@ class CommunityApi {
     required int page,
   }) async {
     final type = filters.type;
+    // Pakai Uri supaya tanda & tetap terbaca sebagai bagian dari kata kunci.
+    // Parameter tambahan mengikuti tab yang sedang kita buka.
     final url = Uri.parse(ApiConfig.url('/api/community/feed/')).replace(
       queryParameters: {
         'post_type': type.value,
@@ -319,9 +350,9 @@ class CommunityApi {
           'rating': '${filters.rating}',
       },
     );
-    final response =
-        await _request.get(url.toString()).timeout(const Duration(seconds: 10));
-    // CookieRequest juga mengembalikan JSON dari status HTTP gagal.
+    final response = await _request.get(url.toString()).timeout(_readTimeout);
+    // Respons error juga bisa berupa JSON.
+    // Jangan sampai dianggap sebagai feed kosong.
     if (response is! Map<String, dynamic> || response['results'] is! List) {
       throw const FormatException('Respons feed Community tidak valid.');
     }

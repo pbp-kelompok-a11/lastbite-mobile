@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'community_styles.dart';
 
-/// Aksi utama Community dengan lebar yang sejajar dengan isi layar.
+/// Tombol bawah ini dipakai di beberapa halaman.
+/// Teks dan aksinya dikirim dari halaman masing-masing.
 class CommunityBottomAction extends StatelessWidget {
   const CommunityBottomAction({
     super.key,
@@ -24,6 +25,7 @@ class CommunityBottomAction extends StatelessWidget {
         top: false,
         child: Align(
           alignment: Alignment.center,
+          // Tinggi area tombol mengikuti isinya supaya ruang untuk form tetap cukup.
           heightFactor: 1,
           child: ConstrainedBox(
             constraints:

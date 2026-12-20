@@ -8,7 +8,8 @@ import 'community_badge.dart';
 import 'community_edit_delete_menu.dart';
 import 'community_styles.dart';
 
-/// Detail dan komentar Food Hack berbagi daftar gulir di atas kolom tulis.
+/// Postingan dan komentar bisa digulir bareng.
+/// Kolom tulis tetap ada di bawah.
 class FoodHackCommentsSection extends StatefulWidget {
   const FoodHackCommentsSection({
     super.key,
@@ -35,10 +36,14 @@ class FoodHackCommentsSection extends StatefulWidget {
 }
 
 class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
+  // Pisahkan draf komentar baru dari draf edit dan balasan.
+  // Kalau kita batal membalas, komentar yang tadi sedang diketik masih ada.
   final _draft = TextEditingController();
   final _actionDraft = TextEditingController();
   final _composerFocus = FocusNode();
   final _likesInProgress = <int>{};
+  // Setiap hasil suka punya penanda unik.
+  // Jadi, kita bisa membedakan dua respons meski jumlah sukanya sama.
   final _confirmedLikes =
       <int, ({int count, bool hasLiked, Object revision})>{};
   late final CommunityApi _api;
@@ -71,7 +76,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     final previousLikes = Map.of(_confirmedLikes);
     final result = await _api.fetchFoodHackComments(widget.postId);
     if (mounted) {
-      // Pertahankan hasil like yang diterima setelah permintaan daftar dimulai.
+      // Jangan sampai data lama menimpa hasil suka yang masuk selama proses refresh.
       _confirmedLikes.removeWhere((id, like) => previousLikes[id] == like);
       widget.onCountChanged(result.comments.length);
     }
@@ -79,6 +84,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   }
 
   Future<void> _reload() async {
+    // Kalau daftar masih dimuat ulang, tunggu sampai selesai dulu.
     if (_isReloading) return;
     _isReloading = true;
     final result = _fetch();
@@ -88,7 +94,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     try {
       await result;
     } catch (_) {
-      // FutureBuilder menampilkan error dan menyediakan muat ulang.
+      // FutureBuilder yang menampilkan pesan gagal dan tombol coba lagi.
     } finally {
       _isReloading = false;
     }
@@ -96,6 +102,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
 
   void _startEditing(FoodHackComment comment) {
     if (_isMutating) return;
+    // Mulai edit dari isi komentar lama tanpa menyentuh draf komentar baru.
     _actionDraft.text = comment.content;
     setState(() {
       _editingId = comment.id;
@@ -107,6 +114,7 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
 
   void _startReply(FoodHackComment comment) {
     if (_isMutating || _replyTarget?.id == comment.id) return;
+    // Kalau cuma pindah tujuan balasan, pertahankan teks yang sudah kita ketik.
     if (_replyTarget == null) _actionDraft.clear();
     setState(() {
       _replyTarget = comment;
@@ -129,9 +137,12 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     if (_isMutating) return;
     final editingId = _editingId;
     final replyTarget = _replyTarget;
+    // Tanpa ID edit dan tujuan balasan, berarti kita sedang menulis komentar biasa.
     final isNewComment = editingId == null && replyTarget == null;
     final draft = isNewComment ? _draft : _actionDraft;
     final content = draft.text.trim();
+    // Cek isi setelah spasi di kedua ujung dibuang.
+    // Balasan juga ikut batas 2.000 karakter.
     if (content.isEmpty || content.runes.length > 2000) {
       setState(() {
         _error = content.isEmpty
@@ -146,19 +157,24 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
       _error = null;
     });
     try {
+      // Balasan dibuat seperti komentar baru dengan tambahan parent_id.
+      // Kalau edit, kita pakai ID komentar yang sudah ada.
       final count = editingId == null
           ? await _api.createFoodHackComment(widget.postId, content,
               parentId: replyTarget?.id)
           : await _api.updateFoodHackComment(widget.postId, editingId, content);
-      if (mounted) {
-        if (isNewComment) {
-          draft.clear();
-        } else {
-          _resetComposerAction();
-        }
+      if (!mounted) return;
+      // Kosongkan draf yang berhasil dikirim saja.
+      // Draf lainnya tetap ada.
+      if (isNewComment) {
+        draft.clear();
+      } else {
+        _resetComposerAction();
       }
       await _refreshAfterMutation(count);
     } on FoodHackCommentNotFound {
+      // Komentar yang kita balas bisa dihapus saat kita masih mengetik.
+      // Muat ulang daftarnya tanpa membuang tulisan kita.
       if (!mounted) return;
       setState(() {
         _error = replyTarget == null
@@ -191,30 +207,15 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     if (_isMutating) return;
     setState(() => _isDeleting = true);
     try {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Hapus komentar?'),
-          content: const Text('Komentar ini akan dihapus secara permanen.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
-              ),
-              child: const Text('Hapus'),
-            ),
-          ],
-        ),
+      final confirmed = await showCommunityDeleteDialog(
+        context,
+        title: 'Hapus komentar?',
+        message: 'Komentar ini akan dihapus secara permanen.',
       );
       if (!mounted || confirmed != true) return;
       final count = await _api.deleteFoodHackComment(widget.postId, comment.id);
-      if (mounted) _resetIfTargetDeleted(comment);
+      if (!mounted) return;
+      _resetIfTargetDeleted(comment);
       await _refreshAfterMutation(count);
     } on FoodHackCommentNotFound {
       if (!mounted) return;
@@ -236,12 +237,16 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     }
   }
 
+  // Kalau komentar yang dihapus sedang diedit atau dibalas, keluar dari mode itu.
   void _resetIfTargetDeleted(FoodHackComment comment) {
     if (_editingId == comment.id || _replyTarget?.id == comment.id) {
       _resetComposerAction();
     }
   }
 
+  // onCountChanged memperbarui jumlah komentar di detail.
+  // onChanged memberi tahu feed kalau ada perubahan.
+  // Setelah itu, _reload mengambil daftar komentar terbaru.
   Future<void> _refreshAfterMutation(int count) async {
     widget.onCountChanged(count);
     widget.onChanged?.call();
@@ -249,6 +254,8 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   }
 
   Future<void> _toggleLike(int commentId) async {
+    // Cegah ketukan ganda di komentar yang sama.
+    // Komentar lain masih bisa disukai.
     if (_likesInProgress.contains(commentId)) return;
     setState(() => _likesInProgress.add(commentId));
     try {
@@ -329,12 +336,14 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              _commentList(snapshot, isGuest),
+                              _commentList(snapshot,
+                                  isGuest: isGuest, canComment: canComment),
                             ],
                           ),
                         ),
                       ),
                       if (canComment || isGuest)
+                        // Batasi tinggi kolom supaya keyboard nggak menutupi daftar.
                         _footer(canComment, constraints.maxHeight * .6),
                     ],
                   );
@@ -373,9 +382,14 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
   }
 
   Widget _commentList(
-      AsyncSnapshot<FoodHackCommentList> snapshot, bool isGuest) {
+    AsyncSnapshot<FoodHackCommentList> snapshot, {
+    required bool isGuest,
+    required bool canComment,
+  }) {
     final data = snapshot.data;
     final waiting = snapshot.connectionState == ConnectionState.waiting;
+    // Saat pertama dibuka, belum ada komentar yang bisa ditampilkan.
+    // Kalau sedang refresh, daftar lama masih bisa dibaca sambil menunggu.
     if (data == null && waiting) {
       return const Center(
         child: CircularProgressIndicator(
@@ -384,7 +398,6 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
         ),
       );
     }
-    final canInteract = data?.canComment == true && !isGuest;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -406,32 +419,51 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
           const Text('Belum ada komentar.', style: CommunityStyles.body)
         else
           for (final entry in data.threadedComments)
-            _CommentCard(
-              key: ValueKey(entry.comment.id),
-              comment: entry.comment,
-              isPostAuthor: entry.comment.isPostAuthor ??
-                  (entry.comment.author == widget.postAuthor),
+            _buildCommentCard(
+              entry.comment,
               depth: entry.depth,
-              canInteract: canInteract || isGuest,
-              canManage: entry.comment.canEdit && canInteract,
-              likeCount: _confirmedLikes[entry.comment.id]?.count ??
-                  entry.comment.likeCount,
-              hasLiked: _confirmedLikes[entry.comment.id]?.hasLiked ??
-                  entry.comment.hasLiked,
-              onLike: isGuest
-                  ? widget.onSignIn
-                  : _likesInProgress.contains(entry.comment.id)
-                      ? null
-                      : () => _toggleLike(entry.comment.id),
-              onReply: isGuest
-                  ? widget.onSignIn
-                  : _isMutating
-                      ? null
-                      : () => _startReply(entry.comment),
-              onEdit: _isMutating ? null : () => _startEditing(entry.comment),
-              onDelete: _isMutating ? null : () => _delete(entry.comment),
+              isGuest: isGuest,
+              canComment: canComment,
             ),
       ],
+    );
+  }
+
+  // Kalau belum masuk, tombol suka dan balas mengarah ke login.
+  // Kalau sudah masuk, kita cek izin dari Django dan aksi yang masih berjalan.
+  Widget _buildCommentCard(
+    FoodHackComment comment, {
+    required int depth,
+    required bool isGuest,
+    required bool canComment,
+  }) {
+    final like = _confirmedLikes[comment.id];
+    VoidCallback? onLike;
+    VoidCallback? onReply;
+    if (isGuest) {
+      onLike = widget.onSignIn;
+      onReply = widget.onSignIn;
+    } else if (canComment) {
+      if (!_likesInProgress.contains(comment.id)) {
+        onLike = () => _toggleLike(comment.id);
+      }
+      if (!_isMutating) onReply = () => _startReply(comment);
+    }
+
+    return _CommentCard(
+      key: ValueKey(comment.id),
+      comment: comment,
+      isPostAuthor:
+          comment.isPostAuthor ?? (comment.author == widget.postAuthor),
+      depth: depth,
+      canInteract: canComment || isGuest,
+      canManage: comment.canEdit && canComment,
+      likeCount: like?.count ?? comment.likeCount,
+      hasLiked: like?.hasLiked ?? comment.hasLiked,
+      onLike: onLike,
+      onReply: onReply,
+      onEdit: _isMutating ? null : () => _startEditing(comment),
+      onDelete: _isMutating ? null : () => _delete(comment),
     );
   }
 
@@ -439,10 +471,6 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
     final isEditing = _editingId != null;
     final replyTarget = _replyTarget;
     final isReplying = replyTarget != null;
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: CommunityStyles.line),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -469,6 +497,8 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
             Expanded(
               child: TextField(
                 focusNode: _composerFocus,
+                // Mode edit dan balas berbagi controller.
+                // Komentar biasa punya controller sendiri.
                 controller: isEditing || isReplying ? _actionDraft : _draft,
                 readOnly: _isMutating,
                 minLines: 1,
@@ -480,8 +510,8 @@ class _FoodHackCommentsSectionState extends State<FoodHackCommentsSection> {
                     (_, true) => 'Tulis balasan',
                     _ => 'Tulis komentar',
                   },
-                  border: border,
-                  enabledBorder: border,
+                  border: CommunityStyles.inputBorder,
+                  enabledBorder: CommunityStyles.inputBorder,
                   filled: true,
                   fillColor: Colors.white,
                   errorText: _error,
@@ -550,7 +580,7 @@ class _CommentCard extends StatelessWidget {
     );
     return Container(
       width: double.infinity,
-      // Batasi indentasi agar balasan panjang tetap terbaca di layar sempit.
+      // Batasi indentasi sampai dua tingkat supaya teks balasan tetap muat.
       margin:
           EdgeInsetsDirectional.only(start: depth.clamp(0, 2).toDouble() * 14),
       padding: EdgeInsetsDirectional.fromSTEB(isReply ? 10 : 0, 8, 0, 6),

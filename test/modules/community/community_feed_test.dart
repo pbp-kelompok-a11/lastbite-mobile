@@ -1120,6 +1120,70 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Sudah disukai')), findsNothing);
   });
 
+  testWidgets(
+      'Feed membedakan ulasan tanpa rating dan Food Hack tanpa jumlah komentar',
+      (tester) async {
+    final request = _FeedRequest((_) async => _page([
+          {..._review, 'rating': null},
+          {..._foodHack('Roti panggang'), 'author_is_merchant': true},
+        ]));
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+
+    expect(find.text('✓ Ulasan terverifikasi'), findsOneWidget);
+    expect(find.textContaining('Bima · Dapur Kita ·'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+    expect(find.byIcon(Icons.star_border_rounded), findsNothing);
+    expect(find.text('Merchant'), findsOneWidget);
+    expect(find.text('3 suka'), findsOneWidget);
+    expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
+  });
+
+  testWidgets('Detail memeriksa ulang suka setelah respons POST terputus',
+      (tester) async {
+    var submissions = 0;
+    var detailLoads = 0;
+    final request = _FeedRequest(
+      (url) async {
+        final post = {
+          ..._foodHack('Simpan roti'),
+          'upvote_count': submissions == 0 ? 3 : 4,
+          'has_upvoted': submissions > 0,
+        };
+        if (url.path.endsWith('/food-hacks/1/')) {
+          detailLoads++;
+          return {
+            ...post,
+            'author_id': 1,
+            'comment_count': 0,
+            'can_upvote': true,
+            'can_edit': false,
+          };
+        }
+        return _page([post]);
+      },
+      publish: (_, fields) async {
+        submissions++;
+        throw TimeoutException('Respons terputus');
+      },
+    )
+      ..loggedIn = true
+      ..jsonData = {'role': 'customer'};
+    await _showFeed(tester, request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan roti'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '3 suka'));
+    await tester.pumpAndSettle();
+
+    expect(submissions, 1);
+    expect(detailLoads, 2);
+    expect(find.widgetWithText(FilledButton, '4 suka'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 suka'), findsOneWidget);
+  });
+
   testWidgets('Guest bisa membaca komentar dan balasan dari web setelah retry',
       (tester) async {
     var loads = 0;

@@ -1,4 +1,4 @@
-/// Data yang dimiliki kedua jenis posting dalam feed gabungan.
+/// Food Hack dan ulasan sama-sama punya judul, isi, penulis, ID, dan tanggal.
 sealed class CommunityPost {
   const CommunityPost({
     required this.id,
@@ -8,6 +8,8 @@ sealed class CommunityPost {
     required this.createdAt,
   });
 
+  // Cek post_type dulu supaya kita tahu model mana yang bisa baca data ini.
+  // Misalnya, rating cuma ada di ulasan.
   factory CommunityPost.fromJson(Map<String, dynamic> json) {
     return switch (json['post_type']) {
       'food_hack' => FoodHack.fromJson(json),
@@ -23,7 +25,7 @@ sealed class CommunityPost {
   final DateTime createdAt;
 }
 
-/// Data Food Hack dari API, termasuk jumlah upvote yang dihitung Django.
+/// Data Food Hack yang ditampilkan di feed.
 class FoodHack extends CommunityPost {
   const FoodHack({
     required super.id,
@@ -46,6 +48,7 @@ class FoodHack extends CommunityPost {
       upvoteCount: json['upvote_count'] as int,
       authorIsMerchant: json['author_is_merchant'] as bool? ?? false,
       hasUpvoted: json['has_upvoted'] as bool? ?? false,
+      // Kalau jumlah komentar nggak dikirim, kartu menyembunyikan tombol komentar.
       commentCount: json['comment_count'] as int?,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
@@ -57,7 +60,7 @@ class FoodHack extends CommunityPost {
   final int? commentCount;
 }
 
-/// Detail Food Hack beserta hitungan dan izin untuk sesi yang membukanya.
+/// Detail Food Hack juga menyimpan izin edit dan suka untuk akun yang sedang aktif.
 class FoodHackDetail {
   const FoodHackDetail({
     required this.post,
@@ -84,7 +87,7 @@ class FoodHackDetail {
   final bool canUpvote;
 }
 
-/// Ulasan yang oleh Django sudah dicocokkan dengan pesanan selesai milik penulis.
+/// Django sudah mengecek bahwa pesanan ini selesai dan milik penulis ulasan.
 class VerifiedReview extends CommunityPost {
   const VerifiedReview({
     required super.id,
@@ -110,7 +113,7 @@ class VerifiedReview extends CommunityPost {
 
   final String merchantName;
 
-  /// API dapat mengirim null jika ulasan tersimpan tanpa rating.
+  /// Kalau rating null, kartu tetap tampil tanpa bintang.
   final int? rating;
 }
 
@@ -126,6 +129,7 @@ class VerifiedReviewDetail {
   });
 
   factory VerifiedReviewDetail.fromJson(Map<String, dynamic> json) {
+    // Kalau merchant belum membalas, merchant_reply masih null.
     final reply = json['merchant_reply'] as Map<String, dynamic>?;
     return VerifiedReviewDetail(
       post: VerifiedReview.fromJson(json),
@@ -148,6 +152,7 @@ class VerifiedReviewDetail {
   final bool canReply;
 }
 
+// Pesanan yang masih bisa dipilih saat kita mau menulis ulasan.
 class ReviewableOrder {
   const ReviewableOrder({
     required this.id,
@@ -159,6 +164,7 @@ class ReviewableOrder {
 
   factory ReviewableOrder.fromJson(Map<String, dynamic> json) {
     return ReviewableOrder(
+      // ID pesanan berupa UUID, jadi tetap kita baca sebagai teks.
       id: json['id'] as String,
       foodName: json['food_name'] as String,
       merchantName: json['merchant_name'] as String,

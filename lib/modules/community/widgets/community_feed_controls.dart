@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/community_feed.dart';
 import 'community_styles.dart';
 
-/// Pilihan feed mengikuti kategori aktif dan akses sesi pengguna.
+/// Halaman menyimpan filter.
+/// Widget ini meneruskan pilihan kita lewat callback.
 class CommunityFeedControls extends StatelessWidget {
   const CommunityFeedControls({
     super.key,
@@ -41,6 +42,7 @@ class CommunityFeedControls extends StatelessWidget {
                       tooltip: 'Hapus pencarian',
                       icon: const Icon(Icons.close),
                       onPressed: () {
+                        // Kalau teks dihapus, langsung cari tanpa kata kunci.
                         searchController.clear();
                         onSearchSubmitted('');
                       },
@@ -70,8 +72,8 @@ class CommunityFeedControls extends StatelessWidget {
                   shape: const StadiumBorder(),
                   onSelected: (selected) {
                     if (selected && filters.type != type) {
-                      // Pencarian berada di halaman. Pilihan khusus dimulai
-                      // dari nilai awal setiap kali pengguna mengganti tab.
+                      // Kalau pindah tab, reset filter dan urutan.
+                      // Controller di halaman feed tetap menyimpan kata kunci.
                       onFiltersChanged(CommunityFeedFilters(type: type));
                     }
                   },
@@ -81,6 +83,7 @@ class CommunityFeedControls extends StatelessWidget {
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
+              // Kalau layar sempit atau teks terlalu besar, susun pilihan ke bawah.
               final wide = constraints.maxWidth >= 340 &&
                   MediaQuery.textScalerOf(context).scale(13) <= 18;
               final width =
@@ -117,6 +120,8 @@ class CommunityFeedControls extends StatelessWidget {
                             onFiltersChanged(filters.copyWith(rating: rating)),
                       ),
                     )
+                  // Guest bisa melihat Disukai untuk lanjut ke login.
+                  // Milikku baru muncul setelah masuk.
                   else if (!isGuest ||
                       filters.type == CommunityFeedType.foodHack)
                     FilterChip(
@@ -141,6 +146,8 @@ class CommunityFeedControls extends StatelessWidget {
     );
   }
 
+  // Urutan memakai enum dan rating memakai angka.
+  // T mengikuti tipe pilihan masing-masing.
   Widget _dropdown<T extends Object>({
     required String label,
     required T value,
@@ -179,14 +186,8 @@ class CommunityFeedControls extends StatelessWidget {
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CommunityStyles.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: CommunityStyles.line),
-      ),
+      border: CommunityStyles.inputBorder,
+      enabledBorder: CommunityStyles.inputBorder,
     );
   }
 }

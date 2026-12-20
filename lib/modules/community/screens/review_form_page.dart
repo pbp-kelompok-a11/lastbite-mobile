@@ -24,6 +24,8 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
   int? _rating;
   bool _preselectSingleOrder = true;
   bool _isSubmitting = false;
+  // Kalau koneksi putus, ulasan mungkin sudah masuk.
+  // Muat ulang pesanan dulu supaya kita nggak mengirim ulasan yang sama dua kali.
   bool _needsOrderReload = false;
   ReviewCreationFailure? _error;
 
@@ -40,7 +42,10 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     super.dispose();
   }
 
+  // Cek lagi ID pilihan kita di daftar terbaru.
+  // Pesanan yang sudah diulas bisa hilang.
   ReviewableOrder? _selectedOrder(List<ReviewableOrder> orders) {
+    // Kalau awalnya cuma ada satu pesanan, langsung pilih pesanan itu.
     if (_orderId == null && _preselectSingleOrder && orders.length == 1) {
       return orders.single;
     }
@@ -53,7 +58,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
   void _reloadOrders({bool replaceSelection = false}) {
     setState(() {
       if (replaceSelection) {
-        // Draf tetap ada, tetapi jangan pindahkan otomatis ke pesanan lain.
+        // Simpan drafnya, tapi jangan otomatis pasangkan ke pesanan lain.
         _orderId = null;
         _preselectSingleOrder = false;
       }
@@ -65,6 +70,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
 
   Future<void> _submit(ReviewableOrder? order) async {
     if (_isSubmitting || _needsOrderReload) return;
+    // Cek pesanan, rating, dan isi sekaligus supaya semua error langsung kelihatan.
     final rating = _rating;
     final content = _content.text.trim();
     if (order == null || rating == null || content.isEmpty) {
@@ -91,6 +97,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
       );
       if (mounted) Navigator.of(context).pop(id);
     } on ReviewCreationFailure catch (error) {
+      // Tampilkan pesan dari Django supaya pengguna tahu apa yang perlu diperbaiki.
       if (mounted) setState(() => _error = error);
     } catch (_) {
       if (mounted) {
@@ -195,16 +202,13 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     List<ReviewableOrder> orders,
     ReviewableOrder? selected,
   ) {
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: CommunityStyles.line),
-    );
     final error = _error;
     return [
+      // Kalau harus memilih ulang, tampilkan pilihan meski cuma ada satu pesanan.
       if (orders.length > 1 || selected == null)
         InputDecorator(
-          decoration:
-              const InputDecoration(labelText: 'Pesanan', border: border),
+          decoration: const InputDecoration(
+              labelText: 'Pesanan', border: CommunityStyles.inputBorder),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: selected?.id,
@@ -242,33 +246,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           ),
       ],
       const SizedBox(height: 14),
-      Wrap(
-        spacing: 6,
-        children: [
-          for (var rating = 1; rating <= 5; rating++)
-            Semantics(
-              selected: rating == _rating,
-              child: IconButton(
-                tooltip: '$rating bintang',
-                style: IconButton.styleFrom(
-                  backgroundColor: (_rating ?? 0) >= rating
-                      ? CommunityStyles.rating
-                      : CommunityStyles.review,
-                  foregroundColor: (_rating ?? 0) >= rating
-                      ? Colors.white
-                      : CommunityStyles.rating,
-                ),
-                onPressed: _isSubmitting
-                    ? null
-                    : () => setState(() {
-                          _rating = rating;
-                          if (!_needsOrderReload) _error = null;
-                        }),
-                icon: const Icon(Icons.star_rounded, size: 19),
-              ),
-            ),
-        ],
-      ),
+      _buildRatingPicker(),
       if (error?.rating case final message?) _errorText(context, message),
       const SizedBox(height: 14),
       TextField(
@@ -280,8 +258,8 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
         decoration: InputDecoration(
           labelText: 'Ulasan kamu',
           alignLabelWithHint: true,
-          border: border,
-          enabledBorder: border,
+          border: CommunityStyles.inputBorder,
+          enabledBorder: CommunityStyles.inputBorder,
           fillColor: Colors.white,
           filled: true,
           errorText: error?.content,
@@ -305,6 +283,38 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     ];
   }
 
+  // Kalau kita pilih 4, bintang 1 sampai 4 ikut menyala.
+  // Nilai yang dikirim tetap 4.
+  Widget _buildRatingPicker() {
+    return Wrap(
+      spacing: 6,
+      children: [
+        for (var rating = 1; rating <= 5; rating++)
+          Semantics(
+            selected: rating == _rating,
+            child: IconButton(
+              tooltip: '$rating bintang',
+              style: IconButton.styleFrom(
+                backgroundColor: (_rating ?? 0) >= rating
+                    ? CommunityStyles.rating
+                    : CommunityStyles.review,
+                foregroundColor: (_rating ?? 0) >= rating
+                    ? Colors.white
+                    : CommunityStyles.rating,
+              ),
+              onPressed: _isSubmitting
+                  ? null
+                  : () => setState(() {
+                        _rating = rating;
+                        if (!_needsOrderReload) _error = null;
+                      }),
+              icon: const Icon(Icons.star_rounded, size: 19),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _errorText(BuildContext context, String message) {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
@@ -326,6 +336,8 @@ class _OrderSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Harga dari Django berupa teks desimal.
+    // Misalnya, 20000.00 ditampilkan sebagai Rp20.000.
     final parts = order.totalPrice.split('.');
     final whole = parts.first.replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
     final cents =

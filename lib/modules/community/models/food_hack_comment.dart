@@ -1,4 +1,4 @@
-/// Komentar yang sudah disimpan Django beserta relasi ke komentar induknya.
+/// Kalau komentar ini balasan, parentId menunjuk ke komentar yang dibalas.
 class FoodHackComment {
   const FoodHackComment({
     required this.id,
@@ -24,6 +24,7 @@ class FoodHackComment {
       parentAuthor: json['parent_author'] as String?,
       canEdit: json['can_edit'] as bool,
       authorIsMerchant: json['author_is_merchant'] as bool? ?? false,
+      // Kalau field ini nggak ada, kartu komentar membandingkan nama penulis.
       isPostAuthor: json['is_post_author'] as bool?,
       likeCount: json['like_count'] as int? ?? 0,
       hasLiked: json['has_liked'] as bool? ?? false,
@@ -59,9 +60,10 @@ class FoodHackCommentList {
   final List<FoodHackComment> comments;
   final bool canComment;
 
-  /// Tampilkan balasan setelah induknya sambil menjaga urutan antarsaudara.
+  /// Susun balasan tepat di bawah komentar yang dibalas.
   Iterable<({FoodHackComment comment, int depth})> get threadedComments sync* {
     final ids = comments.map((comment) => comment.id).toSet();
+    // Kalau induknya sudah dihapus, balasannya tetap muncul di tingkat paling atas.
     final roots = <FoodHackComment>[];
     final replies = <int, List<FoodHackComment>>{};
     for (final comment in comments) {
@@ -73,6 +75,8 @@ class FoodHackCommentList {
       }
     }
 
+    // Kita ambil item paling akhir dengan removeLast.
+    // Balik urutannya dulu supaya komentar pertama dari Django tetap muncul duluan.
     final pending = [
       for (final root in roots.reversed) (comment: root, depth: 0),
     ];
@@ -80,6 +84,7 @@ class FoodHackCommentList {
     while (pending.isNotEmpty) {
       final entry = pending.removeLast();
       displayed.add(entry.comment.id);
+      // Tampilkan semua balasannya sebelum lanjut ke komentar berikutnya.
       yield entry;
       final children = replies[entry.comment.id];
       if (children != null) {
@@ -91,7 +96,8 @@ class FoodHackCommentList {
       }
     }
 
-    // Data lama dengan relasi melingkar tetap bisa dibaca.
+    // Kalau dua komentar saling menunjuk sebagai induk, keduanya bisa terlewat.
+    // Tampilkan yang belum muncul di tingkat paling atas.
     for (final comment in comments) {
       if (!displayed.contains(comment.id)) yield (comment: comment, depth: 0);
     }

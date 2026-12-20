@@ -9,7 +9,7 @@ import '../services/community_api.dart';
 import '../widgets/community_bottom_action.dart';
 import '../widgets/community_styles.dart';
 
-/// Form untuk menerbitkan atau mengedit Food Hack.
+/// Satu form buat menulis Food Hack baru dan mengedit postingan lama.
 class FoodHackFormPage extends StatefulWidget {
   const FoodHackFormPage({super.key, this.post});
 
@@ -20,6 +20,8 @@ class FoodHackFormPage extends StatefulWidget {
 }
 
 class _FoodHackFormPageState extends State<FoodHackFormPage> {
+  // Tombol kirim ada di luar Form.
+  // Lewat key ini kita bisa menjalankan semua validator.
   final _form = GlobalKey<FormState>();
   late final TextEditingController _title;
   late final TextEditingController _content;
@@ -28,7 +30,13 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
   String? _contentError;
   String? _submitError;
 
+  // Kalau halaman sebelumnya mengirim post, berarti kita sedang mengedit.
   bool get _isEditing => widget.post != null;
+
+  String get _submitLabel {
+    if (_isEditing) return _isSubmitting ? 'Menyimpan…' : 'Simpan perubahan';
+    return _isSubmitting ? 'Menerbitkan…' : 'Terbitkan';
+  }
 
   @override
   void initState() {
@@ -44,24 +52,37 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
     super.dispose();
   }
 
+  String? _validateTitle(String? value) {
+    // Buang spasi di awal dan akhir dulu.
+    // Judul berisi spasi saja dianggap kosong.
+    final title = value?.trim() ?? '';
+    if (title.isEmpty) return 'Judul wajib diisi.';
+    if (title.runes.length > 255) return 'Judul maksimal 255 karakter.';
+    return null;
+  }
+
   Future<void> _submit() async {
-    if (_isSubmitting || !_form.currentState!.validate()) return;
+    // Cek juga di sini karena tombol bisa ditekan dua kali sebelum layar diperbarui.
+    if (_isSubmitting || _form.currentState?.validate() != true) return;
 
     final api = CommunityApi(context.read<CookieRequest>());
     FocusScope.of(context).unfocus();
     setState(() {
-      // Periksa juga di awal callback untuk dua ketukan sebelum rebuild.
+      // Kunci isian selama request supaya isinya tetap sama dengan data yang dikirim.
       _isSubmitting = true;
       _submitError = null;
     });
 
     try {
+      // Kalau bikin postingan baru, kita belum punya ID.
+      // Kalau edit, pakai ID yang lama.
       final post = widget.post;
       final title = _title.text.trim();
       final content = _content.text.trim();
       final id = post == null
           ? await api.createFoodHack(title: title, content: content)
           : await api.updateFoodHack(post.id, title: title, content: content);
+      // Setelah menunggu Django, cek dulu apakah form masih terbuka sebelum kembali.
       if (mounted) Navigator.of(context).pop(id);
     } on FoodHackNotFound {
       if (!mounted) return;
@@ -73,6 +94,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
+        // Tampilkan error di kolom yang perlu diperbaiki.
         _titleError = error.title;
         _contentError = error.content;
         _submitError = error.message;
@@ -103,9 +125,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
         drawer: const AppDrawer(currentId: 'community'),
         drawerEnableOpenDragGesture: !_isSubmitting,
         bottomNavigationBar: CommunityBottomAction(
-          label: _isEditing
-              ? (_isSubmitting ? 'Menyimpan…' : 'Simpan perubahan')
-              : (_isSubmitting ? 'Menerbitkan…' : 'Terbitkan'),
+          label: _submitLabel,
           onPressed: _isSubmitting ? null : _submit,
         ),
         body: SafeArea(
@@ -150,14 +170,7 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
                             setState(() => _titleError = null);
                           }
                         },
-                        validator: (value) {
-                          final title = value?.trim() ?? '';
-                          if (title.isEmpty) return 'Judul wajib diisi.';
-                          if (title.runes.length > 255) {
-                            return 'Judul maksimal 255 karakter.';
-                          }
-                          return null;
-                        },
+                        validator: _validateTitle,
                       ),
                       const SizedBox(height: 14),
                       _field(
@@ -198,6 +211,8 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
     );
   }
 
+  // Judul dan isi memakai tampilan yang sama.
+  // Isi bisa ditulis dalam beberapa baris.
   Widget _field({
     required String label,
     required String hint,
@@ -207,10 +222,6 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
     required FormFieldValidator<String> validator,
     bool multiline = false,
   }) {
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: CommunityStyles.line),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -235,10 +246,11 @@ class _FoodHackFormPageState extends State<FoodHackFormPage> {
                   CommunityStyles.body.copyWith(color: CommunityStyles.muted),
               filled: true,
               fillColor: Colors.white,
-              border: border,
-              enabledBorder: border,
+              border: CommunityStyles.inputBorder,
+              enabledBorder: CommunityStyles.inputBorder,
               errorMaxLines: 3,
             ),
+            // Pesan dari Django hilang saat kita mengubah kolom yang bermasalah.
             forceErrorText: serverError,
             validator: validator,
             onChanged: onChanged,

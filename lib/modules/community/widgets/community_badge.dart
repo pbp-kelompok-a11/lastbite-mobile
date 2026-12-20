@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'community_styles.dart';
 
+// Label kecil seperti Merchant dan Penulis Food Hack memakai bentuk yang sama.
 class CommunityBadge extends StatelessWidget {
   const CommunityBadge(this.label, {super.key, required this.color});
 

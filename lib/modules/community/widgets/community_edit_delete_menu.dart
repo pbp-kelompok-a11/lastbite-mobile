@@ -23,6 +23,7 @@ class CommunityEditDeleteMenu extends StatelessWidget {
       tooltip: tooltip,
       position: PopupMenuPosition.under,
       icon: const Icon(Icons.more_horiz, color: CommunityStyles.muted),
+      // Kalau kedua aksi sedang dikunci, menu juga nggak bisa dibuka.
       enabled: onEdit != null || onDelete != null,
       onSelected: (action) {
         switch (action) {
@@ -58,4 +59,35 @@ class CommunityEditDeleteMenu extends StatelessWidget {
       ],
     );
   }
+}
+
+// Dialog ini dipakai untuk postingan dan komentar.
+// Hanya tombol Hapus yang mengembalikan true.
+// Halaman pemanggil yang mengirim request ke Django.
+Future<bool?> showCommunityDeleteDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
 }

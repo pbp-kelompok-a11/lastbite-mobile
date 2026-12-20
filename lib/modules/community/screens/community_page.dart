@@ -19,7 +19,7 @@ import 'food_hack_form_page.dart';
 import 'review_detail_page.dart';
 import 'review_form_page.dart';
 
-/// Menampilkan Food Hack dan ulasan terverifikasi pada halaman Community.
+/// Halaman utama Community buat membaca Food Hack dan ulasan.
 class CommunityPage extends StatefulWidget {
   const CommunityPage({super.key});
 
@@ -34,18 +34,22 @@ class _CommunityPageState extends State<CommunityPage> {
   late Future<CommunityFeedPage> _feed;
   CommunityFeedFilters _filters = const CommunityFeedFilters();
   Timer? _searchDebounce;
+  // Kunci tombol suka per ID.
+  // Postingan lain masih bisa kita sukai sambil menunggu.
   final _pendingLikes = <int>{};
+  // Kalau request gagal, tombol Coba lagi perlu tahu tadi kita minta halaman berapa.
   int _requestedPage = 1;
 
   @override
   void initState() {
     super.initState();
     _api = CommunityApi(context.read<CookieRequest>());
-    // Simpan Future agar rebuild memakai hasil dari permintaan yang sama.
+    // Simpan Future supaya rebuild nggak memicu request baru.
     _feed = _fetchPage(_filters, 1);
   }
 
   @override
+  // Saat keluar dari halaman, hentikan timer pencarian dan lepas kedua controller.
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
@@ -63,7 +67,8 @@ class _CommunityPageState extends State<CommunityPage> {
 
   void _scheduleSearch(String _) {
     _searchDebounce?.cancel();
-    // Tunggu pengguna berhenti mengetik sebelum meminta halaman pertama.
+    // Setiap kali kita mengetik, timer 300 ms dimulai ulang.
+    // Jadi, kita nggak kirim request untuk setiap huruf.
     setState(() {
       _searchDebounce = Timer(
         const Duration(milliseconds: 300),
@@ -72,6 +77,8 @@ class _CommunityPageState extends State<CommunityPage> {
     });
   }
 
+  // Kalau pencarian atau filter berubah, mulai lagi dari halaman 1.
+  // Kalau kita tekan tombol halaman, pakai nomor yang dituju.
   Future<void> _loadPage(
     int page, {
     CommunityFeedFilters? filters,
@@ -83,7 +90,7 @@ class _CommunityPageState extends State<CommunityPage> {
     setState(() {
       _requestedPage = page;
       _filters = nextFilters;
-      // FutureBuilder mengabaikan hasil permintaan yang sudah digantikan.
+      // FutureBuilder mengabaikan hasil lama kalau sudah ada pencarian baru.
       _feed = result;
     });
     if (scrollToTop && _scrollController.hasClients) {
@@ -92,8 +99,8 @@ class _CommunityPageState extends State<CommunityPage> {
     try {
       await result;
     } catch (_) {
-      // FutureBuilder menerima kegagalan dari Future yang sama. Selesaikan
-      // callback ini agar indikator muat ulang bisa berhenti.
+      // FutureBuilder yang menampilkan error.
+      // Selesaikan proses refresh supaya indikatornya berhenti berputar.
     }
   }
 
@@ -103,6 +110,7 @@ class _CommunityPageState extends State<CommunityPage> {
         builder: (_) => FoodHackDetailPage(
           postId: postId,
           showCommentsOnOpen: showComments,
+          // Kalau detail berubah, callback ini meminta feed memuat ulang data.
           onChanged: () {
             if (mounted) unawaited(_refreshCurrentPage());
           },
@@ -112,6 +120,7 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   void _changeFilters(CommunityFeedFilters filters) {
+    // Django butuh akun kita untuk memfilter Milikku dan Disukai.
     if (filters.personalOnly && !context.read<CookieRequest>().loggedIn) {
       AuthService.openLogin(context);
     } else {
@@ -120,7 +129,8 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Future<void> _refreshCurrentPage() async {
-    // Pencarian yang terjadwal akan mengambil hasil baru dari halaman pertama.
+    // Kalau timer pencarian masih jalan, biarkan timer yang memuat halaman 1.
+    // Kalau kita refresh sekarang juga, request-nya jadi dua kali.
     if (_searchDebounce?.isActive != true) await _loadPage(_requestedPage);
   }
 
@@ -129,6 +139,7 @@ class _CommunityPageState extends State<CommunityPage> {
       AuthService.openLogin(context);
       return;
     }
+    // Cegah dua ketukan cepat sebelum tombol sempat dinonaktifkan.
     if (_pendingLikes.contains(postId)) return;
     setState(() => _pendingLikes.add(postId));
     try {
@@ -138,14 +149,14 @@ class _CommunityPageState extends State<CommunityPage> {
       if (mounted) await _refreshCurrentPage();
     } catch (error) {
       if (mounted) {
+        final message = error is FoodHackMutationFailure
+            ? error.message ?? 'Suka gagal diperbarui.'
+            : 'Suka belum bisa dikonfirmasi.';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(
-            error is FoodHackMutationFailure
-                ? error.message ?? 'Suka gagal diperbarui.'
-                : 'Suka belum bisa dikonfirmasi.',
-          )),
+          SnackBar(content: Text(message)),
         );
+        // Kalau koneksi putus, bisa saja suka sudah tersimpan.
+        // Cek lagi lewat feed.
         if (error is! FoodHackMutationFailure) await _refreshCurrentPage();
       }
     } finally {
@@ -162,6 +173,8 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Future<void> _openReviewForm() async {
+    // Form mengembalikan ID lewat Navigator.pop.
+    // Kalau batal, hasilnya null.
     final reviewId = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => const ReviewFormPage()),
     );
@@ -171,6 +184,7 @@ class _CommunityPageState extends State<CommunityPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Ulasan berhasil diterbitkan.')),
     );
+    // Kita bisa langsung buka detail tanpa menunggu feed selesai dimuat ulang.
     _openReviewDetail(reviewId);
   }
 
@@ -180,14 +194,13 @@ class _CommunityPageState extends State<CommunityPage> {
       AuthService.openLogin(context);
       return;
     }
-    final role = request.jsonData['role'];
-    if (role != 'customer' && role != 'merchant') return;
+    if (!_showFoodHackActions(request)) return;
     final postId = await Navigator.of(context).push(
       MaterialPageRoute<int>(builder: (_) => const FoodHackFormPage()),
     );
     if (!mounted || postId == null) return;
 
-    // Muat ulang halaman aktif tanpa mengubah pilihan filter atau posisi feed.
+    // Sesudah posting, refresh halaman yang tadi kita buka tanpa mengganti filter.
     unawaited(_refreshCurrentPage());
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Food Hack berhasil diterbitkan.')),
@@ -195,21 +208,24 @@ class _CommunityPageState extends State<CommunityPage> {
     _openFoodHackDetail(postId);
   }
 
+  bool _showFoodHackActions(CookieRequest request) {
+    // Guest tetap bisa menekan tombol ini, tapi arahnya ke login.
+    final role = request.jsonData['role'];
+    return !request.loggedIn || role == 'customer' || role == 'merchant';
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Pakai watch supaya tombol di halaman ikut berubah saat sesi login berubah.
     final request = context.watch<CookieRequest>();
-    final isGuest = !request.loggedIn;
-    final role = request.jsonData['role'];
-    final isMerchant = !isGuest && role == 'merchant';
-    final isCustomer = !isGuest && role == 'customer';
-    final canOpenFoodHackForm = isGuest || isCustomer || isMerchant;
     return Scaffold(
       backgroundColor: CommunityStyles.cream,
       appBar: const AppHeader(title: 'Community'),
       drawer: const AppDrawer(currentId: 'community'),
-      bottomNavigationBar: canOpenFoodHackForm
+      bottomNavigationBar: _showFoodHackActions(request)
           ? CommunityBottomAction(
-              label: isGuest ? 'Masuk untuk berbagi' : 'Tulis Food Hack',
+              label:
+                  !request.loggedIn ? 'Masuk untuk berbagi' : 'Tulis Food Hack',
               onPressed: _openFoodHackForm,
             )
           : null,
@@ -222,95 +238,7 @@ class _CommunityPageState extends State<CommunityPage> {
                 const BoxConstraints(maxWidth: CommunityStyles.maxWidth),
             child: FutureBuilder<CommunityFeedPage>(
               future: _feed,
-              builder: (context, snapshot) {
-                final loading = _searchDebounce?.isActive == true ||
-                    snapshot.connectionState == ConnectionState.waiting;
-                final feed = loading ? null : snapshot.data;
-                return RefreshIndicator(
-                  color: CommunityStyles.ink,
-                  onRefresh: () => loading
-                      ? Future<void>.value()
-                      : _loadPage(feed?.page ?? _requestedPage),
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    // Gestur muat ulang tetap tersedia saat daftar kosong.
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          CommunityStyles.horizontalPadding,
-                          16,
-                          CommunityStyles.horizontalPadding,
-                          24,
-                        ),
-                        sliver: SliverMainAxisGroup(
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: _CommunityIntro(isMerchant: isMerchant),
-                            ),
-                            SliverToBoxAdapter(
-                              child: CommunityFeedControls(
-                                searchController: _searchController,
-                                filters: _filters,
-                                isGuest: isGuest,
-                                onSearchChanged: _scheduleSearch,
-                                onSearchSubmitted: (_) => _loadPage(1),
-                                onFiltersChanged: _changeFilters,
-                              ),
-                            ),
-                            if (isCustomer &&
-                                _filters.type != CommunityFeedType.foodHack)
-                              SliverToBoxAdapter(
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: TextButton.icon(
-                                    onPressed: _openReviewForm,
-                                    icon: const Icon(Icons.star_border_rounded),
-                                    label: const Text('Tulis ulasan'),
-                                  ),
-                                ),
-                              ),
-                            if (feed != null && feed.posts.isNotEmpty)
-                              ..._buildFeed(feed)
-                            else
-                              SliverToBoxAdapter(
-                                child: _FeedStatus(
-                                  child: loading
-                                      ? const CircularProgressIndicator(
-                                          color: CommunityStyles.ink,
-                                          semanticsLabel: 'Memuat Community',
-                                        )
-                                      : feed != null
-                                          ? Text(
-                                              _emptyMessage,
-                                              style: CommunityStyles.body,
-                                              textAlign: TextAlign.center,
-                                            )
-                                          : Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Text(
-                                                  'Feed Community gagal dimuat.',
-                                                  style: CommunityStyles.body,
-                                                  textAlign: TextAlign.center,
-                                                ),
-                                                TextButton(
-                                                  onPressed: () =>
-                                                      _loadPage(_requestedPage),
-                                                  child:
-                                                      const Text('Coba lagi'),
-                                                ),
-                                              ],
-                                            ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+              builder: (context, snapshot) => _buildFeedView(snapshot, request),
             ),
           ),
         ),
@@ -318,6 +246,112 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
+  Widget _buildFeedView(
+    AsyncSnapshot<CommunityFeedPage> snapshot,
+    CookieRequest request,
+  ) {
+    final isGuest = !request.loggedIn;
+    final role = request.jsonData['role'];
+    final isMerchant = !isGuest && role == 'merchant';
+    final isCustomer = !isGuest && role == 'customer';
+    // Selama kita masih mengetik, jangan tampilkan hasil dari kata kunci sebelumnya.
+    final loading = _searchDebounce?.isActive == true ||
+        snapshot.connectionState == ConnectionState.waiting;
+    final feed = loading ? null : snapshot.data;
+    return RefreshIndicator(
+      color: CommunityStyles.ink,
+      onRefresh: () => loading
+          ? Future<void>.value()
+          : _loadPage(feed?.page ?? _requestedPage),
+      child: CustomScrollView(
+        controller: _scrollController,
+        // Daftar kosong pun tetap bisa ditarik ke bawah buat refresh.
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              CommunityStyles.horizontalPadding,
+              16,
+              CommunityStyles.horizontalPadding,
+              24,
+            ),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverToBoxAdapter(
+                    child: _CommunityIntro(isMerchant: isMerchant)),
+                SliverToBoxAdapter(
+                  child: CommunityFeedControls(
+                    searchController: _searchController,
+                    filters: _filters,
+                    isGuest: isGuest,
+                    onSearchChanged: _scheduleSearch,
+                    onSearchSubmitted: (_) => _loadPage(1),
+                    onFiltersChanged: _changeFilters,
+                  ),
+                ),
+                // Hanya customer yang bisa menulis ulasan.
+                // Sembunyikan tombolnya di tab Food Hack.
+                if (isCustomer && _filters.type != CommunityFeedType.foodHack)
+                  SliverToBoxAdapter(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _openReviewForm,
+                        icon: const Icon(Icons.star_border_rounded),
+                        label: const Text('Tulis ulasan'),
+                      ),
+                    ),
+                  ),
+                if (feed != null && feed.posts.isNotEmpty)
+                  ..._buildPosts(feed, canLike: _showFoodHackActions(request))
+                else
+                  SliverToBoxAdapter(
+                    child: _FeedStatus(
+                      child: _buildFeedStatus(
+                          loading: loading, failed: snapshot.hasError),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Bedakan kondisi loading, hasil kosong, dan request gagal.
+  // Kalau request gagal, tampilkan tombol Coba lagi.
+  Widget _buildFeedStatus({required bool loading, required bool failed}) {
+    if (loading) {
+      return const CircularProgressIndicator(
+        color: CommunityStyles.ink,
+        semanticsLabel: 'Memuat Community',
+      );
+    }
+    if (!failed) {
+      return Text(
+        _emptyMessage,
+        style: CommunityStyles.body,
+        textAlign: TextAlign.center,
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'Feed Community gagal dimuat.',
+          style: CommunityStyles.body,
+          textAlign: TextAlign.center,
+        ),
+        TextButton(
+          onPressed: () => _loadPage(_requestedPage),
+          child: const Text('Coba lagi'),
+        ),
+      ],
+    );
+  }
+
+  // Kalau ada filter, hasil kosong bisa berarti belum ada yang cocok.
   String get _emptyMessage {
     if (_searchController.text.trim().isNotEmpty ||
         _filters.personalOnly ||
@@ -331,15 +365,12 @@ class _CommunityPageState extends State<CommunityPage> {
     };
   }
 
-  List<Widget> _buildFeed(CommunityFeedPage feed) {
-    final request = context.read<CookieRequest>();
-    final role = request.jsonData['role'];
-    final canLike =
-        !request.loggedIn || role == 'customer' || role == 'merchant';
+  List<Widget> _buildPosts(CommunityFeedPage feed, {required bool canLike}) {
     return [
       SliverList.builder(
         itemCount: feed.posts.length,
         itemBuilder: (context, index) {
+          // Dari jenis postingan, kita tentukan kartu dan halaman detail yang dibuka.
           return switch (feed.posts[index]) {
             FoodHack post => CommunityPostCard.foodHack(
                 post,
@@ -357,6 +388,7 @@ class _CommunityPageState extends State<CommunityPage> {
           };
         },
       ),
+      // Sembunyikan tombol pindah halaman kalau hasilnya cuma satu halaman.
       if (feed.totalPages > 1)
         SliverToBoxAdapter(
           child: Wrap(

@@ -4,57 +4,33 @@ import '../models/community_models.dart';
 import 'community_badge.dart';
 import 'community_styles.dart';
 
-/// Kartu untuk kedua jenis posting Community.
+/// Kartu yang sama bisa menampilkan Food Hack atau ulasan.
 class CommunityPostCard extends StatelessWidget {
-  CommunityPostCard.foodHack(
+  const CommunityPostCard.foodHack(
     FoodHack post, {
     super.key,
     required this.onTap,
     this.onLike,
     this.onComments,
-  })  : title = post.title,
-        content = post.content,
-        author = post.author,
-        authorIsMerchant = post.authorIsMerchant,
-        createdAt = post.createdAt,
-        merchantName = null,
-        rating = null,
-        likeCount = post.upvoteCount,
-        hasUpvoted = post.hasUpvoted,
-        commentCount = post.commentCount,
+  })  : _post = post,
         orderSummary = '',
         _isDetail = false;
 
-  CommunityPostCard.review(
+  const CommunityPostCard.review(
     VerifiedReview post, {
     super.key,
     this.onTap,
     this.orderSummary = '',
     bool isDetail = false,
-  })  : title = post.title,
-        content = post.content,
-        author = post.author,
-        authorIsMerchant = false,
-        createdAt = post.createdAt,
-        merchantName = post.merchantName,
-        rating = post.rating,
-        likeCount = null,
-        hasUpvoted = false,
-        commentCount = null,
+  })  : _post = post,
         onLike = null,
         onComments = null,
         _isDetail = isDetail;
 
-  final String title;
-  final String content;
-  final String author;
-  final bool authorIsMerchant;
-  final DateTime createdAt;
-  final String? merchantName;
-  final int? rating;
-  final int? likeCount;
-  final bool hasUpvoted;
-  final int? commentCount;
+  // Kartu cukup menampilkan data.
+  // Halaman menentukan aksi tiap tombol lewat callback.
+  // Misalnya, tombol komentar langsung membuka bagian komentar di halaman detail.
+  final CommunityPost _post;
   final VoidCallback? onTap;
   final VoidCallback? onLike;
   final VoidCallback? onComments;
@@ -63,11 +39,14 @@ class CommunityPostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final merchant = merchantName;
-    final isReview = merchant != null;
-    final date = formatCommunityDate(createdAt, includeYear: _isDetail);
-    final score = rating;
-    final count = likeCount;
+    final post = _post;
+    final isReview = post is VerifiedReview;
+    final date = formatCommunityDate(post.createdAt, includeYear: _isDetail);
+    final score = isReview ? post.rating : null;
+    // Nama toko ikut ditampilkan khusus untuk ulasan.
+    final byline = isReview
+        ? '${post.author} · ${post.merchantName} · $date'
+        : '${post.author} · $date';
     final card = Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Material(
@@ -91,7 +70,7 @@ class CommunityPostCard extends StatelessWidget {
                           ? CommunityStyles.review
                           : CommunityStyles.foodHack,
                     ),
-                    if (authorIsMerchant)
+                    if (post is FoodHack && post.authorIsMerchant)
                       const CommunityBadge('Merchant',
                           color: CommunityStyles.pill),
                   ],
@@ -100,21 +79,24 @@ class CommunityPostCard extends StatelessWidget {
                 Semantics(
                   header: _isDetail,
                   child: Text(
-                    title,
+                    post.title,
                     style: CommunityStyles.heading
                         .copyWith(fontSize: _isDetail ? 32 : 23, height: 1.15),
+                    // Di feed kita batasi judul sampai tiga baris.
+                    // Di detail tampilkan semuanya.
                     maxLines: _isDetail ? null : 3,
                     overflow: _isDetail ? null : TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  isReview ? '$author · $merchant · $date' : '$author · $date',
+                  byline,
                   style: CommunityStyles.body.copyWith(
                     color: CommunityStyles.muted,
                     fontSize: 11,
                   ),
                 ),
+                // Kalau rating belum ada, jangan tampilkan lima bintang kosong.
                 if (score != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 7),
@@ -146,17 +128,17 @@ class CommunityPostCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (content.isNotEmpty)
+                if (post.content.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      content,
+                      post.content,
                       style: CommunityStyles.body,
                       maxLines: _isDetail ? null : 3,
                       overflow: _isDetail ? null : TextOverflow.ellipsis,
                     ),
                   ),
-                if (count != null)
+                if (post is FoodHack)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Wrap(
@@ -164,20 +146,25 @@ class CommunityPostCard extends StatelessWidget {
                       children: [
                         TextButton.icon(
                           onPressed: onLike,
-                          style: hasUpvoted
+                          style: post.hasUpvoted
                               ? TextButton.styleFrom(
                                   backgroundColor: CommunityStyles.pill,
                                   foregroundColor: CommunityStyles.ink,
                                 )
                               : null,
                           icon: Icon(
-                            hasUpvoted ? Icons.favorite : Icons.favorite_border,
+                            post.hasUpvoted
+                                ? Icons.favorite
+                                : Icons.favorite_border,
                             size: 16,
-                            semanticLabel: hasUpvoted ? 'Sudah disukai' : null,
+                            semanticLabel:
+                                post.hasUpvoted ? 'Sudah disukai' : null,
                           ),
-                          label: Text('$count suka'),
+                          label: Text('${post.upvoteCount} suka'),
                         ),
-                        if (commentCount case final comments?)
+                        // Angka 0 tetap ditampilkan.
+                        // Kalau datanya null, sembunyikan tombol komentar.
+                        if (post.commentCount case final comments?)
                           TextButton.icon(
                             onPressed: onComments,
                             icon:
